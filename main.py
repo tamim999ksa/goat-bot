@@ -27,6 +27,7 @@ async def on_ready():
 async def hellobro(ctx):
     await ctx.send("hello")
 
+    
 @bot.slash_command()
 async def serverstatus(interaction: nextcord.Interaction):
     statuscolor = None
@@ -58,13 +59,15 @@ async def serverstatus(interaction: nextcord.Interaction):
     )
     await interaction.send(embed=embed)
 
+    
+    
 
 @bot.slash_command()
 async def startserver(interaction: nextcord.Interaction):
     check = requests.get(
     "https://control.sparkedhost.us/api/client/servers/26d0069e-84b7-4408-90fb-432652b9a90b/resources",
     headers={
-      "Authorization": f"Bearer ptlc_L28FElCGcagO9YyrOMPsNE5dp5kLuehvyz9gud1WcHz"
+      "Authorization": f"Bearer {os.getenv('pkey')}"
     }
 )
     status = check.json()
@@ -76,7 +79,7 @@ async def startserver(interaction: nextcord.Interaction):
             "https://control.sparkedhost.us/api/client/servers/26d0069e-84b7-4408-90fb-432652b9a90b/power",
             headers={
                 "Content-Type": "application/json",
-                "Authorization": "Bearer ptlc_L28FElCGcagO9YyrOMPsNE5dp5kLuehvyz9gud1WcHz"
+                "Authorization": f"Bearer {os.getenv('pkey')}"
             },
             json={
                 "signal": "start"
@@ -91,11 +94,13 @@ async def startserver(interaction: nextcord.Interaction):
         await interaction.send("Server is already on.")
 
 
-
+print(fr'{os.path.abspath(os.path.curdir)}/cookies.txt')
 
 @bot.event
 async def on_message(msg):
     if msg.author.id != bot.user.id or not msg.author.bot:
+        if bot.user in msg.mentions:
+            await msg.channel.send("https://cdn.discordapp.com/attachments/1487906189655277570/1531896773013143663/e946d224-d9e2-4b7c-b2e0-0b5dc44648e61.gif?ex=6a6ae18b&is=6a69900b&hm=e177666dc4a936b8afc410a47982f1c57ed64185c569bffc64b1c935127d9c1b&")
         if "instagram" in msg.content or "tiktok" in msg.content:
             if msg.content.startswith("https://"):
                 if "photo" in msg.content:
@@ -110,12 +115,13 @@ async def on_message(msg):
                 else:
                     vn = uuid.uuid4()
                     yt_opts = {
-                                'cookiesfrombrowser': ('firefox', None, None, None),
-                                'format_sort': ['vcodec:h264'],
+                               # 'cookiesfrombrowser': ('firefox', None, None, None),
+                        		'cookiefile': fr'{os.path.abspath(os.path.curdir)}/cookies.txt',       
+                        		'format_sort': ['vcodec:h264'],
                                 'http_headers': {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
                                 'AppleWebKit/537.36 (KHTML, like Gecko)'
                                 'Chrome/120.0.0.0 Safari/537.36'},
-                                'outtmpl': {'default': fr'{os.path.abspath(os.path.curdir)}/{vn}.%(ext)s'},
+                                'outtmpl': {'default': fr'{os.path.abspath(os.path.curdir)}/{vn}.%(ext)s'}                 		
                                }
                     ytd = yt_dlp.YoutubeDL(params=yt_opts)
                     ytd.download(msg.content)
@@ -136,4 +142,5 @@ async def say(ctx, guild, *, msg):
         await guild.get_channel(1065695066821247027).send(msg)
 
 
-bot.run("MTQ4NzkwODAwNjQwMTQxMzI2NA.GvaXY7.U2Y2QAPQk78_pivUi9P0MyNbmkNHmDXwQLlo6M")
+
+bot.run(os.getenv("secret_key"))
