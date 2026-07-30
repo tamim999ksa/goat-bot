@@ -34,14 +34,14 @@ async def serverstatus(interaction: nextcord.Interaction):
     plrs = requests.get(
         "https://control.sparkedhost.us/api/client/servers/26d0069e-84b7-4408-90fb-432652b9a90b/players",
         headers={
-            "Authorization": "Bearer ptlc_L28FElCGcagO9YyrOMPsNE5dp5kLuehvyz9gud1WcHz"
+            "Authorization": f"Bearer {os.getenv('pkey')}"
         }
     ).json()
     plrcount = len(plrs.get('players'))
     check = requests.get(
         "https://control.sparkedhost.us/api/client/servers/26d0069e-84b7-4408-90fb-432652b9a90b/resources",
         headers={
-            "Authorization": f"Bearer ptlc_L28FElCGcagO9YyrOMPsNE5dp5kLuehvyz9gud1WcHz"
+            "Authorization": f"Bearer {os.getenv('pkey')}"
         }
     )
     status = check.json()
