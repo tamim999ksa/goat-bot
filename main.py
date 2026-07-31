@@ -31,6 +31,7 @@ currentversion = botGithub.get_commits()[0].commit.sha
 @bot.event
 async def on_ready():
     print("bot awake")
+    await bot.get_guild(923620715457048596).get_channel(1065695066821247027).send("Bot is now on.")
 
 @bot.command()
 async def hellobro(ctx):
@@ -106,8 +107,6 @@ async def startserver(interaction: nextcord.Interaction):
     elif status.get('attributes').get('current_state') == "running":
         await interaction.send("Server is already on.")
 
-
-print(fr'{os.path.abspath(os.path.curdir)}/cookies.txt')
 
 @bot.event
 async def on_message(msg):
