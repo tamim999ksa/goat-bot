@@ -158,7 +158,7 @@ async def checkForUpdate():
         if currentversion != botGithub.get_commits()[0].commit.sha:
             embed = nextcord.Embed(
                 title="BOT UPDATE",
-                description=f"Commit Text: {botGithub.get_commits()[0].commit.message}",
+                description=f"Commit Text: {botGithub.get_commits()[0].commit.message}\n \n Bot will shut down now and turn back on in a few seconds...",
                 color=nextcord.Color.green()
             )
             await bot.get_guild(923620715457048596).get_channel(1065695066821247027).send(embed=embed)
