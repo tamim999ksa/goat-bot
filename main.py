@@ -28,7 +28,6 @@ botGithub = githubInstance.get_repo("tamim999ksa/goat-bot")
 currentversion = botGithub.get_commits()[0].commit.sha
 
 
-
 @bot.event
 async def on_ready():
     print("bot awake")
@@ -158,16 +157,14 @@ async def checkForUpdate():
     while True:
         await asyncio.sleep(5)
         if currentversion != botGithub.get_commits()[0].commit.sha:
-            print("VERSION CHANGED RESTARTING")
             embed = nextcord.Embed(
                 title="BOT UPDATE",
-                description=f"`{botGithub.get_commits()[1].commit.id}` -> {botGithub.get_commits()[0].commit.id}\n Commit Text: {botGithub.get_commits()[0].commit.message}"
+                description=f"Commit Text: {botGithub.get_commits()[0].commit.message}",
+                color=nextcord.Color.green()
             )
-            await bot.get_guild(1487906187906125996).text_channels[0].send(embed=embed)
+            await bot.get_guild(923620715457048596).get_channel(1065695066821247027).send(embed=embed)
             await bot.close()
-        else:
-            print("Same version")
-
+            break
 
 
 async def run():
