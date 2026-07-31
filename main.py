@@ -8,16 +8,26 @@ import asyncio.subprocess
 import threading
 import uuid
 
+import github
 import requests
 import yt_dlp
 import discord
 import nextcord.emoji
+
 from nextcord.ext import commands
 from dotenv import load_dotenv
 
 bot = commands.Bot(command_prefix="d!",intents=discord.Intents.all())
 
 load_dotenv()
+
+github_auth = github.Auth.Token(os.getenv("github_secret"))
+githubInstance = github.Github(auth=github_auth)
+botGithub = githubInstance.get_repo("tamim999ksa/goat-bot")
+
+currentversion = botGithub.get_commits()[0].commit.sha
+
+
 
 @bot.event
 async def on_ready():
@@ -27,7 +37,7 @@ async def on_ready():
 async def hellobro(ctx):
     await ctx.send("hello")
 
-    
+
 @bot.slash_command()
 async def serverstatus(interaction: nextcord.Interaction):
     statuscolor = None
@@ -63,8 +73,8 @@ async def serverstatus(interaction: nextcord.Interaction):
     )
     await interaction.send(embed=embed)
 
-    
-    
+
+
 
 @bot.slash_command()
 async def startserver(interaction: nextcord.Interaction):
@@ -120,12 +130,12 @@ async def on_message(msg):
                     vn = uuid.uuid4()
                     yt_opts = {
                                # 'cookiesfrombrowser': ('firefox', None, None, None),
-                        		'cookiefile': fr'{os.path.abspath(os.path.curdir)}/cookies.txt',       
+                        		'cookiefile': fr'{os.path.abspath(os.path.curdir)}/cookies.txt',
                         		'format_sort': ['vcodec:h264'],
                                 'http_headers': {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
                                 'AppleWebKit/537.36 (KHTML, like Gecko)'
                                 'Chrome/120.0.0.0 Safari/537.36'},
-                                'outtmpl': {'default': fr'{os.path.abspath(os.path.curdir)}/{vn}.%(ext)s'}                 		
+                                'outtmpl': {'default': fr'{os.path.abspath(os.path.curdir)}/{vn}.%(ext)s'}
                                }
                     ytd = yt_dlp.YoutubeDL(params=yt_opts)
                     ytd.download(msg.content)
@@ -144,6 +154,29 @@ async def say(ctx, guild, *, msg):
     if ctx.author.id == 756504591725756537:
         await guild.get_channel(1065695066821247027).send(msg)
 
+async def checkForUpdate():
+    while True:
+        await asyncio.sleep(5)
+        if currentversion != botGithub.get_commits()[0].commit.sha:
+            print("VERSION CHANGED RESTARTING")
+            embed = nextcord.Embed(
+                title="BOT UPDATE",
+                description=f"`{botGithub.get_commits()[1].commit.id}` -> {botGithub.get_commits()[0].commit.id}\n Commit Text: {botGithub.get_commits()[0].commit.message}"
+            )
+            await bot.get_guild(1487906187906125996).text_channels[0].send(embed=embed)
+            await bot.close()
+        else:
+            print("Same version")
 
 
-bot.run(os.getenv("secret_key"))
+
+async def run():
+    try:
+        await bot.start(os.getenv("secret_key"))
+    except KeyboardInterrupt:
+        await bot.close()
+
+async def main():
+    await asyncio.gather(run(),checkForUpdate())
+
+asyncio.run(main())
