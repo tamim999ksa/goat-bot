@@ -15,7 +15,7 @@ import nextcord.emoji
 from nextcord.ext import commands
 from dotenv import load_dotenv
 
-bot = commands.Bot(command_prefix="!",intents=discord.Intents.all())
+bot = commands.Bot(command_prefix="d!",intents=discord.Intents.all())
 
 load_dotenv()
 
@@ -136,6 +136,7 @@ async def on_message(msg):
                     await msg.channel.send(f"Sent by <@{msg.author.id}>:", file=videofile)
                   #  print(fr"C:\Users\tamim\PycharmProjects\didybot\{vn}.mp4")
                     os.remove(fr"{os.path.abspath(os.path.curdir)}/{vn}.mp4")
+    await bot.process_commands(msg)
 
 
 @bot.command()
