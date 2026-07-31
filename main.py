@@ -38,6 +38,9 @@ async def serverstatus(interaction: nextcord.Interaction):
         }
     ).json()
     plrcount = len(plrs.get('players'))
+    players = ""
+    for i in plrs.get('players'):
+        players +=i.get('name')+"\n"
     check = requests.get(
         "https://control.sparkedhost.us/api/client/servers/26d0069e-84b7-4408-90fb-432652b9a90b/resources",
         headers={
@@ -55,7 +58,8 @@ async def serverstatus(interaction: nextcord.Interaction):
         title="Server status",
         color=statuscolor,
         description=f"""Server is currently {status.get('attributes').get('current_state')}.
-                        Players: {plrcount}"""
+                        Players: {plrcount}
+                        {players}"""
     )
     await interaction.send(embed=embed)
 
@@ -99,7 +103,7 @@ print(fr'{os.path.abspath(os.path.curdir)}/cookies.txt')
 @bot.event
 async def on_message(msg):
     if msg.author.id != bot.user.id or not msg.author.bot:
-        if bot.user in msg.mentions:
+        if bot.user in msg.mentions and msg.content == f"<@{bot.user.id}>":
             await msg.channel.send("https://cdn.discordapp.com/attachments/1487906189655277570/1531896773013143663/e946d224-d9e2-4b7c-b2e0-0b5dc44648e61.gif?ex=6a6ae18b&is=6a69900b&hm=e177666dc4a936b8afc410a47982f1c57ed64185c569bffc64b1c935127d9c1b&")
         if "instagram" in msg.content or "tiktok" in msg.content:
             if msg.content.startswith("https://"):
@@ -132,8 +136,6 @@ async def on_message(msg):
                     await msg.channel.send(f"Sent by <@{msg.author.id}>:", file=videofile)
                   #  print(fr"C:\Users\tamim\PycharmProjects\didybot\{vn}.mp4")
                     os.remove(fr"{os.path.abspath(os.path.curdir)}/{vn}.mp4")
-    else:
-        print("bot sent message")
 
 
 @bot.command()
