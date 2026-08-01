@@ -15,6 +15,7 @@ import yt_dlp
 import discord
 import nextcord.emoji
 from nextcord import ClientException
+import gallery_dl
 
 from nextcord.ext import commands
 from dotenv import load_dotenv
@@ -108,7 +109,7 @@ async def startserver(interaction: nextcord.Interaction):
     elif status.get('attributes').get('current_state') == "running":
         await interaction.send("Server is already on.")
 
-
+gallery_dl.config.load(f"{os.path.abspath(os.path.curdir)}/gdConfig.json")
 @bot.event
 async def on_message(msg):
     if msg.author.id != bot.user.id or not msg.author.bot:
@@ -118,12 +119,13 @@ async def on_message(msg):
             if msg.content.startswith("https://"):
                 if "photo" in msg.content:
                     vn = uuid.uuid4()
-                    prc = await asyncio.subprocess.create_subprocess_exec(*['gallery-dl.exe', '-f' f'{vn}.jpg', '-D', fr'C:\Users\tamim\PycharmProjects\didybot', f'{msg.content}'])
-                    await prc.communicate()
+                    #prc = await asyncio.subprocess.create_subprocess_exec(*['gallery-dl.exe', '-f' f'{vn}.jpg', '-D', fr'C:\Users\tamim\PycharmProjects\didybot', f'{msg.content}'])
+                    gallery_dl.config.set(("extractor",), "filename", f"{vn}"".{extension}")
+                    gallery_dl.config.set(["extractor", ], "cookies", f"{os.path.abspath(os.path.curdir)}/cookies.txt")
+                    imgdownload = gallery_dl.job.DownloadJob(msg.content).run()
                     await msg.delete()
                     photo = nextcord.File(fr"{os.path.abspath(os.path.curdir)}/{vn}.jpg")
                     await msg.channel.send(f"Sent by <@{msg.author.id}>:", file=photo)
-                    print(fr"C:\Users\tamim\PycharmProjects\didybot\{vn}.jpg")
                     os.remove(fr"{os.path.abspath(os.path.curdir)}/{vn}.jpg")
                 else:
                     vn = uuid.uuid4()
@@ -159,13 +161,22 @@ async def checkForUpdate():
         if currentversion != botGithub.get_commits()[0].commit.sha:
             embed = nextcord.Embed(
                 title="BOT UPDATE",
-                description=f"`{currentversion[:7]}` -> `{botGithub.get_commits()[0].commit.sha[:7]}`Commit Text: {botGithub.get_commits()[0].commit.message}\n \n Bot will shut down now and turn back on in a few seconds...",
+                description=f"`{currentversion[:7]}` -> `{botGithub.get_commits()[0].commit.sha[:7]}`\n\nCommit Text: {botGithub.get_commits()[0].commit.message}\n \n Bot will shut down now and turn back on in a few seconds...",
                 color=nextcord.Color.green()
             )
             await bot.get_guild(923620715457048596).get_channel(1065695066821247027).send(embed=embed)
             await bot.close()
             break
 
+
+@bot.command()
+async def testembed(ctx):
+    embed = nextcord.Embed(
+        title="BOT UPDATE",
+        description=f"`{currentversion[:7]}` -> `{botGithub.get_commits()[0].commit.sha[:7]}`\n\nCommit Text: {botGithub.get_commits()[0].commit.message}\n \n Bot will shut down now and turn back on in a few seconds...",
+        color=nextcord.Color.green()
+    )
+    await ctx.send(embed=embed)
 
 #@bot.slash_command()
 #async def play(interaction: nextcord.Interaction,link: str):
