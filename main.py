@@ -1,5 +1,6 @@
 import concurrent.futures
 import datetime
+import io
 import json
 import os
 import pathlib
@@ -13,6 +14,7 @@ import requests
 import yt_dlp
 import discord
 import nextcord.emoji
+from nextcord import ClientException
 
 from nextcord.ext import commands
 from dotenv import load_dotenv
@@ -157,13 +159,41 @@ async def checkForUpdate():
         if currentversion != botGithub.get_commits()[0].commit.sha:
             embed = nextcord.Embed(
                 title="BOT UPDATE",
-                description=f"Commit Text: {botGithub.get_commits()[0].commit.message}\n \n Bot will shut down now and turn back on in a few seconds...",
+                description=f"`{currentversion[:7]}` -> `{botGithub.get_commits()[0].commit.sha[:7]}`Commit Text: {botGithub.get_commits()[0].commit.message}\n \n Bot will shut down now and turn back on in a few seconds...",
                 color=nextcord.Color.green()
             )
             await bot.get_guild(923620715457048596).get_channel(1065695066821247027).send(embed=embed)
             await bot.close()
             break
 
+
+#@bot.slash_command()
+#async def play(interaction: nextcord.Interaction,link: str):
+#        #vc = None
+#        #vn = uuid.uuid4()
+#        #yt_opts = {
+#        #    # 'cookiesfrombrowser': ('firefox', None, None, None),
+#        #    'cookiefile': fr'{os.path.abspath(os.path.curdir)}/cookies.txt',
+#        #    'format_sort': ['vcodec:h264'],
+#        #    'format': 'bestaudio/best',
+#        #    'http_headers': {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+#        #                                   'AppleWebKit/537.36 (KHTML, like Gecko)'
+#        #                                   'Chrome/120.0.0.0 Safari/537.36'},
+#        #    'outtmpl': {'default': fr'{os.path.abspath(os.path.curdir)}/{vn}.%(ext)s'},
+#        #    'postprocessors': [{  # Extract and convert audio using FFmpeg
+#        #        'key': 'FFmpegExtractAudio',
+#        #        'preferredcodec': 'mp3',  # Options: 'mp3', 'm4a', 'wav', 'opus', 'flac'
+#        #        'preferredquality': '192',  # Bitrate quality (e.g., '192', '320')
+#        #    }]
+#        #}
+#        #ytd = yt_dlp.YoutubeDL(params=yt_opts)
+#        #ytd.download(link)
+#        vc: nextcord.VoiceClient
+#        if interaction.user.voice.channel:
+#            vc: nextcord.VoiceClient = await interaction.user.voice.channel.connect()
+#            audiofile = nextcord.FFmpegPCMAudio(source=r"C:\Users\tamim\PycharmProjects\didybot\7bca0e63-e157-4bb4-9f03-1dc8c4ea5f8c.mp3",executable=r"C:\Users\tamim\PycharmProjects\didybot\ffmpeg.exe")
+#            await vc.play(audiofile,after=await vc.disconnect())
+#            await interaction.send("Playing..")
 
 async def run():
     try:
