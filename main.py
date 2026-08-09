@@ -8,17 +8,21 @@ import random
 import asyncio.subprocess
 import threading
 import uuid
+from logging import exception
 
 import github
 import requests
 import yt_dlp
 import discord
 import nextcord.emoji
-from nextcord import ClientException
+from nextcord import ClientException, String
 import gallery_dl
 
 from nextcord.ext import commands
 from dotenv import load_dotenv
+from yt_dlp import DownloadError
+from yt_dlp.extractor.common import UnsupportedURLIE
+from yt_dlp.utils import ExtractorError
 
 bot = commands.Bot(command_prefix="d!",intents=discord.Intents.all())
 
@@ -30,6 +34,14 @@ botGithub = githubInstance.get_repo("tamim999ksa/goat-bot")
 
 currentversion = botGithub.get_commits()[0].commit.sha
 
+
+def server_request(server_id: str = "26d0069e-84b7-4408-90fb-432652b9a90b", optype: str="resources"):
+    return requests.get(
+        f"https://control.sparkedhost.us/api/client/servers/{server_id}/{optype}",
+        headers={
+            "Authorization": f"Bearer {os.getenv('pkey')}"
+        }
+    )
 
 @bot.event
 async def on_ready():
@@ -43,22 +55,12 @@ async def hellobro(ctx):
 @bot.slash_command()
 async def serverstatus(interaction: nextcord.Interaction):
     statuscolor = None
-    plrs = requests.get(
-        "https://control.sparkedhost.us/api/client/servers/26d0069e-84b7-4408-90fb-432652b9a90b/players",
-        headers={
-            "Authorization": f"Bearer {os.getenv('pkey')}"
-        }
-    ).json()
+    plrs = server_request(optype="players").json()
     plrcount = len(plrs.get('players'))
     players = ""
     for i in plrs.get('players'):
         players +=i.get('name')+"\n"
-    check = requests.get(
-        "https://control.sparkedhost.us/api/client/servers/26d0069e-84b7-4408-90fb-432652b9a90b/resources",
-        headers={
-            "Authorization": f"Bearer {os.getenv('pkey')}"
-        }
-    )
+    check = server_request(optype="resources")
     status = check.json()
     if status.get('attributes').get('current_state') == "starting":
         statuscolor = nextcord.Color.orange()
@@ -80,12 +82,7 @@ async def serverstatus(interaction: nextcord.Interaction):
 
 @bot.slash_command()
 async def startserver(interaction: nextcord.Interaction):
-    check = requests.get(
-    "https://control.sparkedhost.us/api/client/servers/26d0069e-84b7-4408-90fb-432652b9a90b/resources",
-    headers={
-      "Authorization": f"Bearer {os.getenv('pkey')}"
-    }
-)
+    check = server_request("resources")
     status = check.json()
     if status.get('attributes').get('current_state') == "starting":
         await interaction.send("Server is currently starting. Please wait.")
@@ -117,17 +114,7 @@ async def on_message(msg):
             await msg.channel.send("https://cdn.discordapp.com/attachments/1487906189655277570/1531896773013143663/e946d224-d9e2-4b7c-b2e0-0b5dc44648e61.gif?ex=6a6ae18b&is=6a69900b&hm=e177666dc4a936b8afc410a47982f1c57ed64185c569bffc64b1c935127d9c1b&")
         if "instagram" in msg.content or "tiktok" in msg.content:
             if msg.content.startswith("https://"):
-                if "photo" in msg.content:
-                    vn = uuid.uuid4()
-                    #prc = await asyncio.subprocess.create_subprocess_exec(*['gallery-dl.exe', '-f' f'{vn}.jpg', '-D', fr'C:\Users\tamim\PycharmProjects\didybot', f'{msg.content}'])
-                    gallery_dl.config.set(("extractor",), "filename", f"{vn}"".{extension}")
-                    gallery_dl.config.set(["extractor", ], "cookies", f"{os.path.abspath(os.path.curdir)}/cookies.txt")
-                    imgdownload = gallery_dl.job.DownloadJob(msg.content).run()
-                    await msg.delete()
-                    photo = nextcord.File(fr"{os.path.abspath(os.path.curdir)}/{vn}.jpg")
-                    await msg.channel.send(f"Sent by <@{msg.author.id}>:", file=photo)
-                    os.remove(fr"{os.path.abspath(os.path.curdir)}/{vn}.jpg")
-                else:
+                try:
                     vn = uuid.uuid4()
                     yt_opts = {
                                # 'cookiesfrombrowser': ('firefox', None, None, None),
@@ -140,13 +127,24 @@ async def on_message(msg):
                                }
                     ytd = yt_dlp.YoutubeDL(params=yt_opts)
                     ytd.download(msg.content)
-                    #prc = await asyncio.subprocess.create_subprocess_exec(*[fr'C:\Users\tamim\PycharmProjects\didybot\yt-dlp.exe', msg.content, '--user-agent', "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", '--cookies-from-browser', 'firefox', '-o', fr"C:\Users\tamim\PycharmProjects\didybot\{vn}.%(ext)s","-S","vcodec:h264"])
-                    #await prc.communicate()
                     await msg.delete()
                     videofile = nextcord.File(fr"{os.path.abspath(os.path.curdir)}/{vn}.mp4")
                     await msg.channel.send(f"Sent by <@{msg.author.id}>:", file=videofile)
-                  #  print(fr"C:\Users\tamim\PycharmProjects\didybot\{vn}.mp4")
                     os.remove(fr"{os.path.abspath(os.path.curdir)}/{vn}.mp4")
+                except:
+                    vn = uuid.uuid4()
+                    #prc = await asyncio.subprocess.create_subprocess_exec(*['gallery-dl.exe', '-f' f'{vn}.jpg', '-D', fr'C:\Users\tamim\PycharmProjects\didybot', f'{msg.content}'])
+                    gallery_dl.config.set(("extractor",), "filename", f"{vn}"".{extension}")
+                    gallery_dl.config.set(["extractor", ], "cookies", f"{os.path.abspath(os.path.curdir)}/cookies.txt")
+                    gallery_dl.config.set(("extractor",), "directory", "")
+                    gallery_dl.config.set(("extractor",), "base-directory", "")
+                    gallery_dl.config.set(("extractor", "tiktok"),  "audio",  False)
+                    gallery_dl.config.set(("extractor",), "user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+                    imgdownload = gallery_dl.job.DownloadJob(msg.content).run()
+                    await msg.delete()
+                    photo = nextcord.File(fr"{os.path.abspath(os.path.curdir)}/{vn}.jpg")
+                    await msg.channel.send(f"Sent by <@{msg.author.id}>:", file=photo)
+                    os.remove(fr"{os.path.abspath(os.path.curdir)}/{vn}.jpg")
     await bot.process_commands(msg)
 
 
