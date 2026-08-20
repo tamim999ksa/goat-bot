@@ -120,6 +120,7 @@ async def on_message(msg):
                         		'cookiefile': fr'{os.path.abspath(os.path.curdir)}/cookies.txt',
                         		'format_sort': ['vcodec:h264'],
                                 'merge_output_format': 'mp4',
+                                'extractor_args': {'youtube': {'player_client': ['default', 'web_embedded']}},
                                 'http_headers': {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
                                 'AppleWebKit/537.36 (KHTML, like Gecko)'
                                 'Chrome/120.0.0.0 Safari/537.36'},
