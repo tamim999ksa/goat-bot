@@ -111,7 +111,7 @@ async def on_message(msg):
     if msg.author.id != bot.user.id or not msg.author.bot:
         if bot.user in msg.mentions and msg.content == f"<@{bot.user.id}>":
             await msg.channel.send("https://cdn.discordapp.com/attachments/1487906189655277570/1531896773013143663/e946d224-d9e2-4b7c-b2e0-0b5dc44648e61.gif?ex=6a6ae18b&is=6a69900b&hm=e177666dc4a936b8afc410a47982f1c57ed64185c569bffc64b1c935127d9c1b&")
-        if "instagram" in msg.content or "tiktok" in msg.content or "youtube.com/shorts" in msg.content:
+        if msg.content.startswith("https://www.instagram") or msg.content.startswith("https://www.tiktok") or msg.content.startswith("https://www.youtube.com/shorts"):
             if msg.content.startswith("https://"):
                 try:
                     vn = uuid.uuid4()
