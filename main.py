@@ -1,29 +1,23 @@
-import concurrent.futures
-import datetime
-import io
-import json
 import os
-import pathlib
-import random
 import asyncio.subprocess
-import threading
 import uuid
-from logging import exception
 import sqlite3
 import github
 import requests
 import yt_dlp
 import discord
-import nextcord.emoji
-from nextcord import ClientException, String
+from discord.ext import commands
 import gallery_dl
-
-from nextcord.ext import commands
 from dotenv import load_dotenv
-from yt_dlp.extractor.common import UnsupportedURLIE
-from yt_dlp.utils import ExtractorError
+from gtts import gTTS
 
-bot = commands.Bot(command_prefix="d!",intents=nextcord.Intents.all())
+
+intents = discord.Intents.default()
+
+intents.voice_states = True
+intents.messages = True
+intents.message_content = True
+bot = commands.Bot(command_prefix="d!",intents=intents)
 
 load_dotenv()
 
@@ -31,8 +25,12 @@ github_auth = github.Auth.Token(os.getenv("github_secret"))
 githubInstance = github.Github(auth=github_auth)
 botGithub = githubInstance.get_repo("tamim999ksa/goat-bot")
 
+ttsdb = sqlite3.connect("tts_database.db")
+ttscursor = ttsdb.cursor()
+
 currentversion = botGithub.get_commits()[0].commit.sha
 
+last_user_talked = 0
 
 def server_request(server_id: str = "26d0069e-84b7-4408-90fb-432652b9a90b", optype: str="resources"):
     return requests.get(
@@ -51,8 +49,8 @@ async def hellobro(ctx):
     await ctx.send("hello")
 
 
-@bot.slash_command()
-async def serverstatus(interaction: nextcord.Interaction):
+@bot.command()
+async def serverstatus(interaction: discord.Interaction):
     statuscolor = None
     plrs = server_request(optype="players").json()
     plrcount = len(plrs.get('players'))
@@ -62,12 +60,12 @@ async def serverstatus(interaction: nextcord.Interaction):
     check = server_request(optype="resources")
     status = check.json()
     if status.get('attributes').get('current_state') == "starting":
-        statuscolor = nextcord.Color.orange()
+        statuscolor = discord.Color.orange()
     elif status.get('attributes').get('current_state') == "offline":
-        statuscolor = nextcord.Color.red()
+        statuscolor = discord.Color.red()
     elif status.get('attributes').get('current_state') == "running":
-        statuscolor = nextcord.Color.green()
-    embed = nextcord.Embed(
+        statuscolor = discord.Color.green()
+    embed = discord.Embed(
         title="Server status",
         color=statuscolor,
         description=f"""Server is currently {status.get('attributes').get('current_state')}.
@@ -79,8 +77,8 @@ async def serverstatus(interaction: nextcord.Interaction):
 
 
 
-@bot.slash_command()
-async def startserver(interaction: nextcord.Interaction):
+@bot.command()
+async def startserver(interaction: discord.Interaction):
     check = server_request("resources")
     status = check.json()
     if status.get('attributes').get('current_state') == "starting":
@@ -129,7 +127,7 @@ async def on_message(msg):
                     ytd = yt_dlp.YoutubeDL(params=yt_opts)
                     ytd.download(msg.content)
                     await msg.delete()
-                    videofile = nextcord.File(fr"{os.path.abspath(os.path.curdir)}/{vn}.mp4")
+                    videofile = discord.File(fr"{os.path.abspath(os.path.curdir)}/{vn}.mp4")
                     await msg.channel.send(f"Sent by <@{msg.author.id}>:", file=videofile)
                     os.remove(fr"{os.path.abspath(os.path.curdir)}/{vn}.mp4")
                 except:
@@ -144,7 +142,7 @@ async def on_message(msg):
                         gallery_dl.config.set(("extractor",), "user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
                         imgdownload = gallery_dl.job.DownloadJob(msg.content).run()
                         await msg.delete()
-                        photo = nextcord.File(fr"{os.path.abspath(os.path.curdir)}/{vn}.jpg")
+                        photo = discord.File(fr"{os.path.abspath(os.path.curdir)}/{vn}.jpg")
                         await msg.channel.send(f"Sent by <@{msg.author.id}>:", file=photo)
                         os.remove(fr"{os.path.abspath(os.path.curdir)}/{vn}.jpg")
                     except Exception as e:
@@ -170,10 +168,10 @@ async def checkForUpdate():
     while True:
         await asyncio.sleep(5)
         if currentversion != botGithub.get_commits()[0].commit.sha:
-            embed = nextcord.Embed(
+            embed = discord.Embed(
                 title="BOT UPDATE",
                 description=f"`{currentversion[:7]}` -> `{botGithub.get_commits()[0].commit.sha[:7]}`\n\nCommit Text: {botGithub.get_commits()[0].commit.message}\n \n Bot will shut down now and turn back on in a few seconds...",
-                color=nextcord.Color.green()
+                color=discord.Color.green()
             )
             await bot.get_guild(923620715457048596).get_channel(1065695066821247027).send(embed=embed)
             await bot.close()
@@ -182,10 +180,10 @@ async def checkForUpdate():
 
 @bot.command()
 async def testembed(ctx):
-    embed = nextcord.Embed(
+    embed = discord.Embed(
         title="BOT UPDATE",
         description=f"`{currentversion[:7]}` -> `{botGithub.get_commits()[0].commit.sha[:7]}`\n\nCommit Text: {botGithub.get_commits()[0].commit.message}\n \n Bot will shut down now and turn back on in a few seconds...",
-        color=nextcord.Color.green()
+        color=discord.Color.green()
     )
     await ctx.send(embed=embed)
 
@@ -211,14 +209,14 @@ async def play(ctx, filename: str = "audio.mp3"):
     try:
         # If ffmpeg is not in PATH, pass the executable path directly:
         # source = discord.FFmpegPCMAudio("audio.mp3", executable="C:/path/to/ffmpeg.exe")
-        source = nextcord.FFmpegPCMAudio(filename,executable=r"C:\Users\tamim\PycharmProjects\didybot\ffmpeg.exe")
+        source = discord.FFmpegPCMAudio(filename,executable=r"C:\Users\tamim\PycharmProjects\didybot\ffmpeg.exe")
 
         vc.play(source, after=lambda e: print(f"Finished playing: {e}" if e else "Finished playing."))
         await ctx.send(f"Now playing: {filename}")
 
     except Exception as e:
         await ctx.send(f"An error occurred: {e}")
-#async def play(interaction: nextcord.Interaction,link: str):
+#async def play(interaction: discord.Interaction,link: str):
 #        vn = uuid.uuid4()
 #        yt_opts = {
 #            # 'cookiesfrombrowser': ('firefox', None, None, None),
@@ -237,14 +235,62 @@ async def play(ctx, filename: str = "audio.mp3"):
 #        }
 #        ytd = yt_dlp.YoutubeDL(params=yt_opts)
 #        ytd.download(link)
-#        vc: nextcord.VoiceClient
+#        vc: discord.VoiceClient
 #        guild = interaction.guild
 #        if interaction.user.voice.channel:
 #            try:
-#            vc: nextcord.VoiceClient = await guild.voice_channels[0].connect()
-#            audiofile = nextcord.FFmpegPCMAudio(pipe=True,source=fr"{os.path.abspath(os.path.curdir)}\{vn}.mp3",executable=r"C:\Users\tamim\PycharmProjects\didybot\ffmpeg.exe")
+#            vc: discord.VoiceClient = await guild.voice_channels[0].connect()
+#            audiofile = discord.FFmpegPCMAudio(pipe=True,source=fr"{os.path.abspath(os.path.curdir)}\{vn}.mp3",executable=r"C:\Users\tamim\PycharmProjects\didybot\ffmpeg.exe")
 #            await vc.play(audiofile,after=lambda e: print("done"))
 #            await interaction.send("Playing..")
+
+
+@bot.command()
+async def ttslang(ctx, lang):
+    ttscursor.execute(f"""UPDATE TTS_{ctx.guild.id}
+                          SET LANGUAGE={lang}
+                          WHERE ID = {ctx.author.id};""")
+    ttsdb.commit()
+
+@bot.command()
+async def tts(ctx, *, msg):
+    global last_user_talked
+
+    if not ctx.author.voice:
+        return await ctx.send("You must be in a voice channel to use this command!")
+
+    voice_channel = ctx.author.voice.channel
+
+    if ctx.voice_client is None:
+        vc = await voice_channel.connect()
+    else:
+        vc = ctx.voice_client
+
+    ttscursor.execute(f"""CREATE TABLE IF NOT EXISTS TTS_{ctx.guild.id}(
+                            ID INT PRIMARY KEY,
+                            LANGUAGE varchar(255) NOT NULL
+                            );""")
+    ttscursor.execute(f"""INSERT INTO TTS_{ctx.guild.id}(ID, LANGUAGE) 
+                          VALUES ({ctx.author.id}, "en")
+                          ON CONFLICT (ID)
+                          DO NOTHING;""")
+    ttsdb.commit()
+
+
+    if last_user_talked == ctx.author.id:
+        ttsmsg = gTTS(text=msg, lang=ttscursor.execute(f"""SELECT LANGUAGE FROM TTS_{ctx.guild.id}
+                                                                                                WHERE ID = {ctx.author.id};""").fetchone()[0],slow=False)
+    else:
+        ttsmsg = gTTS(text=f"{ctx.author.display_name} said: {msg}", lang=ttscursor.execute(f"""SELECT LANGUAGE FROM TTS_{ctx.guild.id}
+                                                                                                WHERE ID = {ctx.author.id};""").fetchone()[0],slow=False)
+
+    last_user_talked = ctx.author.id
+
+    ttsmsg.save("output.mp3")
+
+    ttsaudio = discord.FFmpegPCMAudio(source="output.mp3")
+    vc.play(ttsaudio)
+
 
 async def run():
     try:
