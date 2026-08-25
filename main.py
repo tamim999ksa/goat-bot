@@ -215,7 +215,7 @@ async def play(ctx, filename: str = "audio.mp3"):
         await ctx.send(f"Now playing: {filename}")
 
     except Exception as e:
-        await ctx.send(f"An error occurred: {e}")
+        print(e)
 
 #async def play(interaction: discord.Interaction,link: str):
 #        vn = uuid.uuid4()
@@ -276,6 +276,7 @@ async def tts(ctx, *, msg):
     #                      ON CONFLICT (ID)
     #                      DO NOTHING;""")
     #ttsdb.commit()
+
 
 
     if last_user_talked == ctx.author.id:
