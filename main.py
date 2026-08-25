@@ -25,8 +25,8 @@ github_auth = github.Auth.Token(os.getenv("github_secret"))
 githubInstance = github.Github(auth=github_auth)
 botGithub = githubInstance.get_repo("tamim999ksa/goat-bot")
 
-ttsdb = sqlite3.connect("tts_database.db")
-ttscursor = ttsdb.cursor()
+#ttsdb = sqlite3.connect("tts_database.db")
+#ttscursor = ttsdb.cursor()
 
 currentversion = botGithub.get_commits()[0].commit.sha
 
@@ -216,6 +216,7 @@ async def play(ctx, filename: str = "audio.mp3"):
 
     except Exception as e:
         await ctx.send(f"An error occurred: {e}")
+
 #async def play(interaction: discord.Interaction,link: str):
 #        vn = uuid.uuid4()
 #        yt_opts = {
@@ -245,12 +246,12 @@ async def play(ctx, filename: str = "audio.mp3"):
 #            await interaction.send("Playing..")
 
 
-@bot.command()
-async def ttslang(ctx, lang):
-    ttscursor.execute(f"""UPDATE TTS_{ctx.guild.id}
-                          SET LANGUAGE={lang}
-                          WHERE ID = {ctx.author.id};""")
-    ttsdb.commit()
+#@bot.command()
+#async def ttslang(ctx, lang):
+#    ttscursor.execute(f"""UPDATE TTS_{ctx.guild.id}
+#                          SET LANGUAGE={lang}
+#                          WHERE ID = {ctx.author.id};""")
+#    ttsdb.commit()
 
 @bot.command()
 async def tts(ctx, *, msg):
@@ -266,23 +267,21 @@ async def tts(ctx, *, msg):
     else:
         vc = ctx.voice_client
 
-    ttscursor.execute(f"""CREATE TABLE IF NOT EXISTS TTS_{ctx.guild.id}(
-                            ID INT PRIMARY KEY,
-                            LANGUAGE varchar(255) NOT NULL
-                            );""")
-    ttscursor.execute(f"""INSERT INTO TTS_{ctx.guild.id}(ID, LANGUAGE) 
-                          VALUES ({ctx.author.id}, "en")
-                          ON CONFLICT (ID)
-                          DO NOTHING;""")
-    ttsdb.commit()
+    #ttscursor.execute(f"""CREATE TABLE IF NOT EXISTS TTS_{ctx.guild.id}(
+    #                        ID INT PRIMARY KEY,
+    #                        LANGUAGE varchar(255) NOT NULL
+    #                        );""")
+    #ttscursor.execute(f"""INSERT INTO TTS_{ctx.guild.id}(ID, LANGUAGE)
+    #                      VALUES ({ctx.author.id}, "en")
+    #                      ON CONFLICT (ID)
+    #                      DO NOTHING;""")
+    #ttsdb.commit()
 
 
     if last_user_talked == ctx.author.id:
-        ttsmsg = gTTS(text=msg, lang=ttscursor.execute(f"""SELECT LANGUAGE FROM TTS_{ctx.guild.id}
-                                                                                                WHERE ID = {ctx.author.id};""").fetchone()[0],slow=False)
+        ttsmsg = gTTS(text=msg, lang="en",slow=False)
     else:
-        ttsmsg = gTTS(text=f"{ctx.author.display_name} said: {msg}", lang=ttscursor.execute(f"""SELECT LANGUAGE FROM TTS_{ctx.guild.id}
-                                                                                                WHERE ID = {ctx.author.id};""").fetchone()[0],slow=False)
+        ttsmsg = gTTS(text=f"{ctx.author.display_name} said: {msg}", lang="en",slow=False)
 
     last_user_talked = ctx.author.id
 
