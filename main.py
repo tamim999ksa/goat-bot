@@ -347,9 +347,6 @@ last_user_talked = None
 async def tts(ctx, *, msg):
     global last_user_talked
 
-    if not ctx.author.voice:
-        return await ctx.send("You must be in a voice channel to use this command!")
-
     voice_channel = ctx.author.voice.channel
 
     if ctx.voice_client is None:
