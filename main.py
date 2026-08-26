@@ -153,7 +153,7 @@ async def startserver(interaction: discord.Interaction):
 
 gallery_dl.config.load(f"{os.path.abspath(os.path.curdir)}/gdConfig.json")
 @bot.event
-async def on_message(msg):
+async def on_message(msg: discord.Message):
     if msg.author.id != bot.user.id or not msg.author.bot:
         if bot.user in msg.mentions and msg.content == f"<@{bot.user.id}>":
             await msg.channel.send("https://cdn.discordapp.com/attachments/1487906189655277570/1531896773013143663/e946d224-d9e2-4b7c-b2e0-0b5dc44648e61.gif?ex=6a6ae18b&is=6a69900b&hm=e177666dc4a936b8afc410a47982f1c57ed64185c569bffc64b1c935127d9c1b&")
@@ -195,6 +195,16 @@ async def on_message(msg):
                         os.remove(fr"{os.path.abspath(os.path.curdir)}/{vn}.jpg")
                     except Exception as e:
                         await msg.channel.send(f"<@{msg.author.id}> An error occurred while trying to download video/image.\n Error: {e}")
+    if msg.content.startswith("tts"):
+        try:
+            ctx = await bot.get_context(msg)
+            ctx.command = bot.get_command("tts")
+            ctx.view.skip_string("tts")
+            ctx.args = [ctx.command.cog, ctx] if ctx.command.cog else [ctx]
+            await bot.invoke(ctx)
+        except Exception as e:
+            traceback.print_exc()
+            print(e)
     await bot.process_commands(msg)
 
 
