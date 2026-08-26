@@ -1,16 +1,21 @@
 import os
 import asyncio.subprocess
 import traceback
+import typing
 import uuid
 import sqlite3
+from typing import Literal
+
 import github
 import requests
 import yt_dlp
 import discord
 from discord.ext import commands
+from discord import app_commands
 import gallery_dl
 from dotenv import load_dotenv
 from gtts import gTTS
+import gtts
 import pymysql
 
 load_dotenv()
@@ -57,6 +62,11 @@ def server_request(server_id: str = "26d0069e-84b7-4408-90fb-432652b9a90b", opty
 @bot.event
 async def on_ready():
     print("bot awake")
+    try:
+        await bot.tree.sync()
+        print("synced commands")
+    except Exception as e:
+        print(f"failed to sync commands: {e}")
 
 @bot.command()
 async def hellobro(ctx):
@@ -260,10 +270,24 @@ async def play(ctx, filename: str = "audio.mp3"):
 #            await interaction.send("Playing..")
 
 
-@bot.command()
-async def ttslang(ctx, lang):
+async def tts_autocomplete(
+        interaction: discord.Interaction,
+        current: str
+        ) -> typing.List[app_commands.Choice[str]]:
+    langs = gtts.tts.tts_langs().keys()
+
+    return [
+        app_commands.Choice(name=gtts.tts.tts_langs().get(lang), value=lang)
+        for lang in langs if current.lower() in lang.lower()
+    ][:25]
+
+@bot.tree.command(name="ttslang", description="Changes the voice language used by the tts")
+@app_commands.autocomplete(lang=tts_autocomplete)
+async def ttslang(interaction: discord.Interaction, lang: str):
+    print(gtts.tts.tts_langs())
     try:
-        ttscursor.execute(f"UPDATE TTS_{ctx.guild.id} SET LANGUAGE=%s WHERE ID=%s",(lang,ctx.author.id))
+        ttscursor.execute(f"UPDATE TTS_{interaction.guild.id} SET LANGUAGE=%s WHERE ID=%s",(lang,interaction.user.id))
+        await interaction.response.send_message(f"Your language was changed to: {gtts.tts.tts_langs().get(lang)}")
     except Exception as e:
         traceback.print_exc()
 
