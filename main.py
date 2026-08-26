@@ -278,13 +278,12 @@ async def tts_autocomplete(
 
     return [
         app_commands.Choice(name=gtts.tts.tts_langs().get(lang), value=lang)
-        for lang in langs if current.lower() in lang.lower()
+        for lang in langs if current.lower() in gtts.tts.tts_langs().get(lang).lower()
     ][:25]
 
 @bot.tree.command(name="ttslang", description="Changes the voice language used by the tts")
 @app_commands.autocomplete(lang=tts_autocomplete)
 async def ttslang(interaction: discord.Interaction, lang: str):
-    print(gtts.tts.tts_langs())
     try:
         ttscursor.execute(f"UPDATE TTS_{interaction.guild.id} SET LANGUAGE=%s WHERE ID=%s",(lang,interaction.user.id))
         await interaction.response.send_message(f"Your language was changed to: {gtts.tts.tts_langs().get(lang)}")
@@ -309,7 +308,6 @@ async def tts(ctx, *, msg):
     ttsqueue.append(f"{ctx.author.id},{msg}")
 
     done = True
-    print(ttsqueue)
     try:
         while len(ttsqueue) != 0:
             while vc.is_playing():
@@ -317,7 +315,6 @@ async def tts(ctx, *, msg):
             ttsdb.ping()
 
             ttsrequest = ttsqueue[0].split(",")
-            print(ttsrequest)
 
             ttscursor.execute(f"""CREATE TABLE IF NOT EXISTS TTS_{ctx.guild.id}(
                                         ID BIGINT PRIMARY KEY,
