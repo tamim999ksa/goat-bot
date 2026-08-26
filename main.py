@@ -17,6 +17,12 @@ from dotenv import load_dotenv
 from gtts import gTTS
 import gtts
 import pymysql
+from fishaudio import FishAudio
+from fishaudio.utils import save
+
+
+fishttsclient = FishAudio(api_key="sk-fish-8_DGAwvzignHR_pIX8zq2GlPIIlbOlp2Q2XzfVqkWa4")
+
 
 load_dotenv()
 
@@ -33,7 +39,8 @@ ttsdb = pymysql.connect(
     user=f"{os.getenv('db_user')}",
     write_timeout=timeout,
 )
-
+#s2.1-pro-free
+#sk-fish-8_DGAwvzignHR_pIX8zq2GlPIIlbOlp2Q2XzfVqkWa4
 intents = discord.Intents.default()
 
 intents.voice_states = True
@@ -49,6 +56,23 @@ botGithub = githubInstance.get_repo("tamim999ksa/goat-bot")
 ttscursor = ttsdb.cursor()
 
 currentversion = botGithub.get_commits()[0].commit.sha
+
+
+#print(list)
+
+@bot.tree.command(name="searchmodel")
+async def searchmodel(interaction: discord.Interaction, search: str):
+    list = fishttsclient.voices.list(title=search, page_size=10).items
+    modellist = []
+    for model in list:
+        modellist.append(model.id)
+
+    embed = discord.Embed(
+        title="Search results",
+        description=modellist,
+        color=discord.Color.green()
+    )
+    await interaction.response.send_message(embed=embed)
 
 
 def server_request(server_id: str = "26d0069e-84b7-4408-90fb-432652b9a90b", optype: str="resources"):
@@ -290,6 +314,23 @@ async def ttslang(interaction: discord.Interaction, lang: str):
     except Exception as e:
         traceback.print_exc()
 
+
+@bot.tree.command(name="ttsmodel", description="Changes the model for tts (gtts (google) or fishtts (fish audio))")
+async def ttsmodel(interaction: discord.Interaction, model: Literal['gtts', 'fishtts']):
+    try:
+        ttscursor.execute(f"UPDATE TTS_{interaction.guild.id} SET MODELTYPE=%s WHERE ID=%s",(model,interaction.user.id))
+        await interaction.response.send_message(f"Your model was changed to: {model}")
+    except Exception as e:
+        traceback.print_exc()
+
+@bot.tree.command(name="modelid", description="Changes the model for tts (gtts (google) or fishtts (fish audio))")
+async def ttsmodel(interaction: discord.Interaction, model: str):
+    try:
+        ttscursor.execute(f"UPDATE TTS_{interaction.guild.id} SET MODELID=%s WHERE ID=%s",(model,interaction.user.id))
+        await interaction.response.send_message(f"Your model id was changed to: {model}")
+    except Exception as e:
+        traceback.print_exc()
+
 ttsqueue = []
 last_user_talked = None
 @bot.command()
@@ -318,39 +359,68 @@ async def tts(ctx, *, msg):
 
             ttscursor.execute(f"""CREATE TABLE IF NOT EXISTS TTS_{ctx.guild.id}(
                                         ID BIGINT PRIMARY KEY,
-                                        LANGUAGE varchar(255) NOT NULL
+                                        LANGUAGE varchar(255) NOT NULL,
+                                        MODELTYPE varchar(255) NOT NULL,
+                                        MODELID varchar(255) NOT NULL
                                         );""")
 
-            insert_query = f"""INSERT IGNORE INTO TTS_{ctx.guild.id}(ID, LANGUAGE)
-                                   VALUES (%s, %s);"""
-            ttscursor.execute(insert_query, (ttsrequest[0], "en"))
+            insert_query = f"""INSERT IGNORE INTO TTS_{ctx.guild.id}(ID, LANGUAGE,MODELTYPE,MODELID)
+                                   VALUES (%s, %s,%s,%s);"""
+            ttscursor.execute(insert_query, (ttsrequest[0], "en", "gtts", "7a5fad9a7eb3442ca187d6a469912921"))
             ttsdb.commit()
 
-            select_query = f"SELECT LANGUAGE FROM TTS_{ctx.guild.id} WHERE ID=%s"
-            ttscursor.execute(select_query, (ttsrequest[0],))
+            check_type = f"SELECT MODELTYPE FROM TTS_{ctx.guild.id} WHERE ID=%s"
+            ttscursor.execute(check_type,(ttsrequest[0],))
+            getmodel = ttscursor.fetchone()
 
-            getlang = ttscursor.fetchone()
-            if getlang is None:
-                user_language = "en"
-            else:
-                user_language = getlang[0]
 
-            if last_user_talked == ctx.author.id:
-                ttsmsg = gTTS(text=ttsrequest[1], lang=user_language,slow=False)
-            else:
-                ttsmsg = gTTS(text=f"{ctx.author.display_name} said: {ttsrequest[1]}", lang=user_language,slow=False)
+            if getmodel[0] == 'gtts':
+                select_query = f"SELECT LANGUAGE FROM TTS_{ctx.guild.id} WHERE ID=%s"
+                ttscursor.execute(select_query, (ttsrequest[0],))
 
-            last_user_talked = ttsrequest[0]
+                getlang = ttscursor.fetchone()
+                if getlang is None:
+                    user_language = "en"
+                else:
+                    user_language = getlang[0]
 
-            ttsmsg.save("output.mp3")
+                if last_user_talked == ctx.author.id:
+                    ttsmsg = gTTS(text=ttsrequest[1], lang=user_language,slow=False)
+                else:
+                    ttsmsg = gTTS(text=f"{ctx.author.display_name} said: {ttsrequest[1]}", lang=user_language,slow=False)
 
-            ttsaudio = discord.FFmpegPCMAudio(source="output.mp3")
+                last_user_talked = ttsrequest[0]
 
-            vc.play(ttsaudio,application='lowdelay')
-            try:
-                ttsqueue.pop(0)
-            except IndexError:
-                print("no more messages in queue")
+                ttsmsg.save("output.mp3")
+
+                ttsaudio = discord.FFmpegPCMAudio(source="output.mp3")
+
+                vc.play(ttsaudio,application='lowdelay')
+                try:
+                    ttsqueue.pop(0)
+                except IndexError:
+                    print("no more messages in queue")
+            elif getmodel[0] == 'fishtts':
+                try:
+                    idquery = f"SELECT MODELID FROM TTS_{ctx.guild.id} WHERE ID=%s"
+                    ttscursor.execute(idquery,(ttsrequest[0],))
+
+                    modelid = ttscursor.fetchone()
+
+                    audio = fishttsclient.tts.convert(text=msg, model="s2.1-pro-free", reference_id=modelid[0])
+                    save(audio, "welcome.mp3")
+
+                    audio = discord.FFmpegPCMAudio("welcome.mp3")
+                    vc.play(audio)
+                    try:
+                        ttsqueue.pop(0)
+                    except IndexError:
+                        print("no more messages in queue")
+                except Exception as e:
+                    traceback.print_exc()
+                    print(e)
+
+                print("✓ Audio saved to welcome.mp3")
 
     except Exception as e:
         traceback.print_exc()
