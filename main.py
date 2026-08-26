@@ -1,5 +1,6 @@
 import os
 import asyncio.subprocess
+import traceback
 import uuid
 import sqlite3
 import github
@@ -10,7 +11,23 @@ from discord.ext import commands
 import gallery_dl
 from dotenv import load_dotenv
 from gtts import gTTS
+import pymysql
 
+load_dotenv()
+
+
+timeout = 10
+ttsdb = pymysql.connect(
+    charset="utf8mb4",
+    connect_timeout=timeout,
+    db="defaultdb",
+    host=f"{os.getenv('db_host')}",
+    password=f"{os.getenv('db_pass')}",
+    read_timeout=timeout,
+    port=18940,
+    user=f"{os.getenv('db_user')}",
+    write_timeout=timeout,
+)
 
 intents = discord.Intents.default()
 
@@ -19,18 +36,15 @@ intents.messages = True
 intents.message_content = True
 bot = commands.Bot(command_prefix="d!",intents=intents)
 
-load_dotenv()
 
 github_auth = github.Auth.Token(os.getenv("github_secret"))
 githubInstance = github.Github(auth=github_auth)
 botGithub = githubInstance.get_repo("tamim999ksa/goat-bot")
 
-#ttsdb = sqlite3.connect("tts_database.db")
-#ttscursor = ttsdb.cursor()
+ttscursor = ttsdb.cursor()
 
 currentversion = botGithub.get_commits()[0].commit.sha
 
-last_user_talked = 0
 
 def server_request(server_id: str = "26d0069e-84b7-4408-90fb-432652b9a90b", optype: str="resources"):
     return requests.get(
@@ -246,13 +260,15 @@ async def play(ctx, filename: str = "audio.mp3"):
 #            await interaction.send("Playing..")
 
 
-#@bot.command()
-#async def ttslang(ctx, lang):
-#    ttscursor.execute(f"""UPDATE TTS_{ctx.guild.id}
-#                          SET LANGUAGE={lang}
-#                          WHERE ID = {ctx.author.id};""")
-#    ttsdb.commit()
+@bot.command()
+async def ttslang(ctx, lang):
+    try:
+        ttscursor.execute(f"UPDATE TTS_{ctx.guild.id} SET LANGUAGE=%s WHERE ID=%s",(lang,ctx.author.id))
+    except Exception as e:
+        traceback.print_exc()
 
+ttsqueue = []
+last_user_talked = None
 @bot.command()
 async def tts(ctx, *, msg):
     global last_user_talked
@@ -266,31 +282,57 @@ async def tts(ctx, *, msg):
         vc = await voice_channel.connect()
     else:
         vc = ctx.voice_client
+    ttsqueue.append(f"{ctx.author.id},{msg}")
 
-    #ttscursor.execute(f"""CREATE TABLE IF NOT EXISTS TTS_{ctx.guild.id}(
-    #                        ID INT PRIMARY KEY,
-    #                        LANGUAGE varchar(255) NOT NULL
-    #                        );""")
-    #ttscursor.execute(f"""INSERT INTO TTS_{ctx.guild.id}(ID, LANGUAGE)
-    #                      VALUES ({ctx.author.id}, "en")
-    #                      ON CONFLICT (ID)
-    #                      DO NOTHING;""")
-    #ttsdb.commit()
+    done = True
+    print(ttsqueue)
+    try:
+        while len(ttsqueue) != 0:
+            while vc.is_playing():
+                await asyncio.sleep(0.3)
+            ttsdb.ping()
 
+            ttsrequest = ttsqueue[0].split(",")
+            print(ttsrequest)
 
+            ttscursor.execute(f"""CREATE TABLE IF NOT EXISTS TTS_{ctx.guild.id}(
+                                        ID BIGINT PRIMARY KEY,
+                                        LANGUAGE varchar(255) NOT NULL
+                                        );""")
 
-    if last_user_talked == ctx.author.id:
-        ttsmsg = gTTS(text=msg, lang="en",slow=False)
-    else:
-        ttsmsg = gTTS(text=f"{ctx.author.display_name} said: {msg}", lang="en",slow=False)
+            insert_query = f"""INSERT IGNORE INTO TTS_{ctx.guild.id}(ID, LANGUAGE)
+                                   VALUES (%s, %s);"""
+            ttscursor.execute(insert_query, (ttsrequest[0], "en"))
+            ttsdb.commit()
 
-    last_user_talked = ctx.author.id
+            select_query = f"SELECT LANGUAGE FROM TTS_{ctx.guild.id} WHERE ID=%s"
+            ttscursor.execute(select_query, (ttsrequest[0],))
 
-    ttsmsg.save("output.mp3")
+            getlang = ttscursor.fetchone()
+            if getlang is None:
+                user_language = "en"
+            else:
+                user_language = getlang[0]
 
-    ttsaudio = discord.FFmpegPCMAudio(source="output.mp3")
-    vc.play(ttsaudio)
+            if last_user_talked == ctx.author.id:
+                ttsmsg = gTTS(text=ttsrequest[1], lang=user_language,slow=False)
+            else:
+                ttsmsg = gTTS(text=f"{ctx.author.display_name} said: {ttsrequest[1]}", lang=user_language,slow=False)
 
+            last_user_talked = ttsrequest[0]
+
+            ttsmsg.save("output.mp3")
+
+            ttsaudio = discord.FFmpegPCMAudio(source="output.mp3")
+
+            vc.play(ttsaudio,application='lowdelay')
+            try:
+                ttsqueue.pop(0)
+            except IndexError:
+                print("no more messages in queue")
+
+    except Exception as e:
+        traceback.print_exc()
 
 async def run():
     try:
