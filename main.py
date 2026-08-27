@@ -408,6 +408,18 @@ async def ttsmodel(interaction: discord.Interaction, model: str):
     except Exception as e:
         traceback.print_exc()
 
+
+@bot.command()
+async def forcestop(ctx):
+    voice_channel = ctx.author.voice.channel
+
+    if ctx.voice_client is None:
+        return
+    else:
+        vc = ctx.voice_client
+
+    vc.stop()
+
 ttsqueue = []
 last_user_talked = None
 @bot.command()
