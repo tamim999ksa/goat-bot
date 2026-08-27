@@ -13,6 +13,7 @@ import discord
 from discord.ext import commands
 from discord import app_commands
 import gallery_dl
+from discord.ext.commands import Context
 from dotenv import load_dotenv
 from fishaudio.types import Voice
 from gtts import gTTS
@@ -221,7 +222,7 @@ async def startserver(interaction: discord.Interaction):
 gallery_dl.config.load(f"{os.path.abspath(os.path.curdir)}/gdConfig.json")
 @bot.event
 async def on_message(msg: discord.Message):
-    if msg.author.id != bot.user.id or not msg.author.bot:
+    if msg.author.id != bot.user.id or not msg.author.bot or msg.author.id == 974297735559806986:
         if bot.user in msg.mentions and msg.content == f"<@{bot.user.id}>":
             await msg.channel.send("https://cdn.discordapp.com/attachments/1487906189655277570/1531896773013143663/e946d224-d9e2-4b7c-b2e0-0b5dc44648e61.gif?ex=6a6ae18b&is=6a69900b&hm=e177666dc4a936b8afc410a47982f1c57ed64185c569bffc64b1c935127d9c1b&")
         if msg.content.startswith("https://www.instagram") or msg.content.startswith("https://www.tiktok") or msg.content.startswith("https://www.youtube.com/shorts"):
@@ -423,16 +424,23 @@ async def forcestop(ctx):
 ttsqueue = []
 last_user_talked = None
 @bot.command()
-async def tts(ctx, *, msg):
-    global last_user_talked
+async def tts(ctx: Context, *, msg):
+    try:
+        global last_user_talked
 
-    voice_channel = ctx.author.voice.channel
+        #voice_channel = ctx.author.voice.channel
 
-    if ctx.voice_client is None:
-        vc = await voice_channel.connect()
-    else:
-        vc = ctx.voice_client
-    ttsqueue.append(f"{ctx.author.id},{msg}")
+        if ctx.voice_client is None and ctx.author.id != 974297735559806986:
+            vc = await ctx.author.voice.channel.connect()
+        elif ctx.author.id == 974297735559806986:
+            vc = bot.get_guild(923620715457048596).voice_client
+        else:
+            vc = ctx.voice_client
+        ttsqueue.append(f"{ctx.author.id},{msg}")
+        print(ttsqueue)
+    except Exception as e:
+        print(e)
+        traceback.print_exc()
 
     done = True
     try:
@@ -490,6 +498,7 @@ async def tts(ctx, *, msg):
                 except IndexError:
                     print("no more messages in queue")
             elif getmodel[0] == 'fishtts':
+
                 try:
                     idquery = f"SELECT MODELID FROM TTS_{ctx.guild.id} WHERE ID=%s"
                     ttscursor.execute(idquery,(ttsrequest[0],))
@@ -500,10 +509,7 @@ async def tts(ctx, *, msg):
                     save(audio, "welcome.mp3")
 
                     audio = discord.FFmpegPCMAudio("welcome.mp3")
-                    if ctx.author.voice.channel == vc.channel or ctx.author.id == 974297735559806986:
-                        vc.play(audio)
-                    else:
-                        print(ctx.author.voice.channel +" "+ vc.channel)
+                    vc.play(audio)
                     try:
                         ttsqueue.pop(0)
                     except IndexError:
@@ -512,7 +518,6 @@ async def tts(ctx, *, msg):
                     traceback.print_exc()
                     print(e)
 
-                print("✓ Audio saved to welcome.mp3")
 
     except Exception as e:
         traceback.print_exc()
