@@ -469,7 +469,10 @@ async def tts(ctx, *, msg):
 
                 ttsaudio = discord.FFmpegPCMAudio(source="output.mp3")
 
-                vc.play(ttsaudio,application='lowdelay')
+                if ctx.author.voice.channel == vc.channel:
+                    vc.play(ttsaudio)
+                else:
+                    print(ctx.author.voice.channel + " " + vc.channel)
                 try:
                     ttsqueue.pop(0)
                 except IndexError:
@@ -485,7 +488,10 @@ async def tts(ctx, *, msg):
                     save(audio, "welcome.mp3")
 
                     audio = discord.FFmpegPCMAudio("welcome.mp3")
-                    vc.play(audio)
+                    if ctx.author.voice.channel == vc.channel:
+                        vc.play(audio)
+                    else:
+                        print(ctx.author.voice.channel +" "+ vc.channel)
                     try:
                         ttsqueue.pop(0)
                     except IndexError:
