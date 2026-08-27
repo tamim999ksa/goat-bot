@@ -425,22 +425,17 @@ ttsqueue = []
 last_user_talked = None
 @bot.command()
 async def tts(ctx: Context, *, msg):
-    try:
-        global last_user_talked
 
-        #voice_channel = ctx.author.voice.channel
+    global last_user_talked
+    #voice_channel = ctx.author.voice.channel
+    if ctx.voice_client is None and ctx.author.id != 974297735559806986:
+        vc = await ctx.author.voice.channel.connect()
+    elif ctx.author.id == 974297735559806986:
+        vc = bot.get_guild(923620715457048596).voice_client
+    else:
+        vc = ctx.voice_client
+    ttsqueue.append(f"{ctx.author.id},{msg}")
 
-        if ctx.voice_client is None and ctx.author.id != 974297735559806986:
-            vc = await ctx.author.voice.channel.connect()
-        elif ctx.author.id == 974297735559806986:
-            vc = bot.get_guild(923620715457048596).voice_client
-        else:
-            vc = ctx.voice_client
-        ttsqueue.append(f"{ctx.author.id},{msg}")
-        print(ttsqueue)
-    except Exception as e:
-        print(e)
-        traceback.print_exc()
 
     done = True
     try:
