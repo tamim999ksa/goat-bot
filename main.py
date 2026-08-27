@@ -14,6 +14,7 @@ from discord.ext import commands
 from discord import app_commands
 import gallery_dl
 from dotenv import load_dotenv
+from fishaudio.types import Voice
 from gtts import gTTS
 import gtts
 import pymysql
@@ -60,19 +61,85 @@ currentversion = botGithub.get_commits()[0].commit.sha
 
 #print(list)
 
+class ChangePageButton(discord.ui.Button):
+    def __init__(self, label: str, action_type: str):
+        super().__init__(
+            label=label,
+            style=discord.ButtonStyle.primary
+        )
+        self.action_type = action_type
+
+    async def callback(self, interaction: discord.Interaction):
+        view: PageView = self.view
+
+        if self.action_type == "next":
+            view.page += 1
+        else:
+            view.page -= 1
+
+        await view.update_message(interaction)
+
+
+class PageView(discord.ui.View):
+    def __init__(self, modellist: list):
+        super().__init__()
+        self.modellist = modellist
+        self.page = 0
+
+        self.prev_button = ChangePageButton(label="⬅️", action_type="previous")
+        self.next_button = ChangePageButton(label="➡️", action_type="next")
+
+        self.add_item(self.prev_button)
+        self.add_item(self.next_button)
+
+        self.update_buttons()
+
+    def update_buttons(self):
+        self.prev_button.disabled = self.page == 0
+        self.next_button.disabled = self.page == len(self.modellist) - 1
+
+    def build_embed(self) -> discord.Embed:
+        currentmodel = self.modellist[self.page]
+        embed = discord.Embed(
+            title="Search results",
+            description=currentmodel.title,
+            color=discord.Color.green()
+        )
+        embed.set_thumbnail(
+            url=f"https://public-platform.r2.fish.audio/cdn-cgi/image/width=128,format=png/{currentmodel.cover_image}")
+        embed.add_field(name="id", value=currentmodel.id)
+        embed.add_field(name="likes", value=currentmodel.like_count)
+        embed.set_footer(text=f"Page {self.page + 1} of {len(self.modellist)}")
+        return embed
+
+    async def update_message(self, interaction: discord.Interaction):
+        self.update_buttons()
+        embed = self.build_embed()
+        await interaction.response.edit_message(embed=embed, view=self)
+
+
 @bot.tree.command(name="searchmodel")
 async def searchmodel(interaction: discord.Interaction, search: str):
-    list = fishttsclient.voices.list(title=search, page_size=10).items
-    modellist = []
-    for model in list:
-        modellist.append(model.id)
+    try:
+        mlist = fishttsclient.voices.list(title=search, page_size=10).items
 
-    embed = discord.Embed(
-        title="Search results",
-        description=modellist,
-        color=discord.Color.green()
-    )
-    await interaction.response.send_message(embed=embed)
+        modellist = list(mlist)
+
+        if not modellist:
+            await interaction.response.send_message("No models found matching that search.", ephemeral=True)
+            return
+
+        view = PageView(modellist)
+
+        embed = view.build_embed()
+
+        await interaction.response.send_message(embed=embed, ephemeral=True, view=view)
+
+    except Exception as e:
+        traceback.print_exc()
+        print(e)
+        if not interaction.response.is_done():
+            await interaction.response.send_message("An error occurred while fetching models.", ephemeral=True)
 
 
 def server_request(server_id: str = "26d0069e-84b7-4408-90fb-432652b9a90b", optype: str="resources"):
@@ -218,9 +285,9 @@ async def on_message(msg: discord.Message):
 
 
 @bot.command()
-async def say(ctx, guild, *, msg):
+async def say(ctx, *, msg):
     if ctx.author.id == 756504591725756537:
-        await guild.get_channel(1065695066821247027).send(msg)
+        await bot.get_guild(923620715457048596).get_channel(1065695066821247027).send(msg)
 
 async def checkForUpdate():
     while True:
