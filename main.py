@@ -500,7 +500,7 @@ async def tts(ctx, *, msg):
                     save(audio, "welcome.mp3")
 
                     audio = discord.FFmpegPCMAudio("welcome.mp3")
-                    if ctx.author.voice.channel == vc.channel:
+                    if ctx.author.voice.channel == vc.channel or ctx.author.id == 974297735559806986:
                         vc.play(audio)
                     else:
                         print(ctx.author.voice.channel +" "+ vc.channel)
