@@ -435,17 +435,19 @@ async def tts(ctx: Context, *, msg):
         vc = bot.get_guild(923620715457048596).voice_client
     else:
         vc = ctx.voice_client
-    ttsqueue.append(f"{ctx.author.id},{msg}")
+
 
 
     done = True
     try:
+        ttsqueue.append(f"{ctx.author.id},{msg}")
         while len(ttsqueue) != 0:
             while vc.is_playing():
                 await asyncio.sleep(0.3)
             ttsdb.ping()
 
             ttsrequest = ttsqueue[0].split(",")
+
 
             ttscursor.execute(f"""CREATE TABLE IF NOT EXISTS TTS_{ctx.guild.id}(
                                         ID BIGINT PRIMARY KEY,
@@ -501,7 +503,14 @@ async def tts(ctx: Context, *, msg):
 
                     modelid = ttscursor.fetchone()
 
-                    audio = fishttsclient.tts.convert(text=msg, model="s2.1-pro-free", reference_id=modelid[0])
+                    print(f"""
+                                    RAWQUEUE: {ttsqueue}
+                                    TTSREQUEST: {ttsrequest}
+                                    MODELGOTTEN: {getmodel[0]}
+                                    MODELID: {modelid[0]}
+                                """)
+
+                    audio = fishttsclient.tts.convert(text=ttsrequest[1], model="s2.1-pro-free", reference_id=modelid[0])
                     save(audio, "welcome.mp3")
 
                     audio = discord.FFmpegPCMAudio("welcome.mp3")
