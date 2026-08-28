@@ -1,3 +1,4 @@
+import collections
 import os
 import asyncio.subprocess
 import traceback
@@ -100,7 +101,7 @@ class PageView(discord.ui.View):
         self.next_button.disabled = self.page == len(self.modellist) - 1
 
     def build_embed(self) -> discord.Embed:
-        currentmodel = self.modellist[self.page]
+        currentmodel: Voice = self.modellist[self.page]
         embed = discord.Embed(
             title="Search results",
             description=currentmodel.title,
@@ -421,7 +422,7 @@ async def forcestop(ctx):
 
     vc.stop()
 
-ttsqueue = []
+ttsqueue = collections.deque()
 last_user_talked = None
 @bot.command()
 async def tts(ctx: Context, *, msg):
@@ -473,7 +474,7 @@ async def tts(ctx: Context, *, msg):
                 else:
                     user_language = getlang[0]
 
-                if last_user_talked == ctx.author.id:
+                if last_user_talked == ttsrequest[0]:
                     ttsmsg = gTTS(text=ttsrequest[1], lang=user_language,slow=False)
                 else:
                     ttsmsg = gTTS(text=f"{ctx.author.display_name} said: {ttsrequest[1]}", lang=user_language,slow=False)
@@ -489,7 +490,7 @@ async def tts(ctx: Context, *, msg):
                 else:
                     print(ctx.author.voice.channel + " " + vc.channel)
                 try:
-                    ttsqueue.pop(0)
+                    ttsqueue.popleft()
                 except IndexError:
                     print("no more messages in queue")
             elif getmodel[0] == 'fishtts':
@@ -506,7 +507,7 @@ async def tts(ctx: Context, *, msg):
                     audio = discord.FFmpegPCMAudio("welcome.mp3")
                     vc.play(audio)
                     try:
-                        ttsqueue.pop(0)
+                        ttsqueue.popleft()
                     except IndexError:
                         print("no more messages in queue")
                 except Exception as e:
