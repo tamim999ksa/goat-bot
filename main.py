@@ -5,6 +5,7 @@ import traceback
 import typing
 import uuid
 import sqlite3
+from io import BytesIO
 from typing import Literal
 
 import github
@@ -402,7 +403,7 @@ async def ttsmodel(interaction: discord.Interaction, model: Literal['gtts', 'fis
     except Exception as e:
         traceback.print_exc()
 
-@bot.tree.command(name="modelid", description="Changes the model for tts (gtts (google) or fishtts (fish audio))")
+@bot.tree.command(name="modelid", description="Used for fish audio (get the ids from https://fish.audio/app/discovery/)")
 async def ttsmodel(interaction: discord.Interaction, model: str):
     try:
         ttscursor.execute(f"UPDATE TTS_{interaction.guild.id} SET MODELID=%s WHERE ID=%s",(model,interaction.user.id))
@@ -443,10 +444,12 @@ async def tts(ctx: Context, *, msg):
         ttsqueue.append(f"{ctx.author.id},{msg}")
         while len(ttsqueue) != 0:
             while vc.is_playing():
-                await asyncio.sleep(0.3)
+                await asyncio.sleep(0)
             ttsdb.ping()
-            ttsrequest = ttsqueue[0].split(",",1)
-
+            if len(ttsqueue) != 0:
+                ttsrequest = ttsqueue[0].split(",",1)
+            else:
+                break
 
             ttscursor.execute(f"""CREATE TABLE IF NOT EXISTS TTS_{ctx.guild.id}(
                                         ID BIGINT PRIMARY KEY,
@@ -482,9 +485,11 @@ async def tts(ctx: Context, *, msg):
 
                 last_user_talked = ttsrequest[0]
 
-                ttsmsg.save("output.mp3")
 
-                ttsaudio = discord.FFmpegPCMAudio(source="output.mp3")
+                stream = BytesIO()
+                ttsmsg.write_to_fp(stream)
+                stream.seek(0)
+                ttsaudio = discord.FFmpegPCMAudio(stream,pipe=True)
 
                 if ctx.author.voice.channel == vc.channel:
                     vc.play(ttsaudio)
@@ -509,10 +514,10 @@ async def tts(ctx: Context, *, msg):
                                     MODELID: {modelid[0]}
                                 """)
 
-                    audio = fishttsclient.tts.convert(text=ttsrequest[1], model="s2.1-pro-free", reference_id=modelid[0])
-                    save(audio, "welcome.mp3")
-
-                    audio = discord.FFmpegPCMAudio("welcome.mp3")
+                    audio = fishttsclient.tts.stream(text=ttsrequest[1], model="s2.1-pro-free", reference_id=modelid[0])
+                    stream = BytesIO(audio.collect())
+                    stream.seek(0)
+                    audio = discord.FFmpegPCMAudio(stream, pipe=True)
                     vc.play(audio)
                     try:
                         ttsqueue.popleft()
