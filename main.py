@@ -445,8 +445,7 @@ async def tts(ctx: Context, *, msg):
             while vc.is_playing():
                 await asyncio.sleep(0.3)
             ttsdb.ping()
-
-            ttsrequest = ttsqueue[0].split(",")
+            ttsrequest = ttsqueue[0].split(",",1)
 
 
             ttscursor.execute(f"""CREATE TABLE IF NOT EXISTS TTS_{ctx.guild.id}(
