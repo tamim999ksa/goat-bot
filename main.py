@@ -412,6 +412,15 @@ async def ttsmodel(interaction: discord.Interaction, model: str):
         traceback.print_exc()
 
 
+@bot.tree.command(name="genaimodelid", description="Used for fish audio (get the ids from https://fish.audio/app/discovery/)")
+async def ttsmodel(interaction: discord.Interaction, model: str):
+    try:
+        ttscursor.execute(f"UPDATE TTS_{interaction.guild.id} SET MODELID=%s WHERE ID=%s",(model,974297735559806986))
+        await interaction.response.send_message(f"Genai's model id was changed to: {model}")
+    except Exception as e:
+        traceback.print_exc()
+
+
 @bot.command()
 async def forcestop(ctx):
     voice_channel = ctx.author.voice.channel
