@@ -447,7 +447,6 @@ async def tts_autocomplete(
 @app_commands.autocomplete(lang=tts_autocomplete)
 async def ttslang(interaction: discord.Interaction, lang: str):
     try:
-        ttsdb.ping(reconnect=True)
         ttscursor.execute(f"UPDATE TTS_{interaction.guild.id} SET LANGUAGE=%s WHERE ID=%s",(lang,interaction.user.id))
         await interaction.response.send_message(f"Your language was changed to: {gtts.tts.tts_langs().get(lang)}")
     except Exception as e:
@@ -457,7 +456,6 @@ async def ttslang(interaction: discord.Interaction, lang: str):
 @bot.tree.command(name="ttsmodel", description="Changes the model for tts (gtts (google) or fishtts (fish audio))")
 async def ttsmodel(interaction: discord.Interaction, model: Literal['gtts', 'fishtts']):
     try:
-        ttsdb.ping(reconnect=True)
         ttscursor.execute(f"UPDATE TTS_{interaction.guild.id} SET MODELTYPE=%s WHERE ID=%s",(model,interaction.user.id))
         await interaction.response.send_message(f"Your model was changed to: {model}")
     except Exception as e:
@@ -466,7 +464,6 @@ async def ttsmodel(interaction: discord.Interaction, model: Literal['gtts', 'fis
 @bot.tree.command(name="modelid", description="Used for fish audio (get the ids from https://fish.audio/app/discovery/)")
 async def ttsmodel(interaction: discord.Interaction, model: str):
     try:
-        ttsdb.ping(reconnect=True)
         ttscursor.execute(f"UPDATE TTS_{interaction.guild.id} SET MODELID=%s WHERE ID=%s",(model,interaction.user.id))
         await interaction.response.send_message(f"Your model id was changed to: {model}")
     except Exception as e:
@@ -476,7 +473,6 @@ async def ttsmodel(interaction: discord.Interaction, model: str):
 @bot.tree.command(name="genaimodelid", description="Used for fish audio (get the ids from https://fish.audio/app/discovery/)")
 async def ttsmodel(interaction: discord.Interaction, model: str):
     try:
-        ttsdb.ping(reconnect=True)
         ttscursor.execute(f"UPDATE TTS_{interaction.guild.id} SET MODELID=%s WHERE ID=%s",(model,974297735559806986))
         await interaction.response.send_message(f"Genai's model id was changed to: {model}")
     except Exception as e:
@@ -512,7 +508,26 @@ async def tts(ctx: Context, *, msg):
 
     done = True
     try:
-        ttsdb.ping(reconnect=True)
+        try:
+            ttsdb.ping()
+        except Exception:
+            print("Database connection lost. Reviving...")
+            try:
+                ttsdb.close()
+            except Exception:
+                pass
+            # Explicitly create a fresh connection to revive it
+            return pymysql.connect(
+                charset="utf8mb4",
+                connect_timeout=timeout,
+                db="defaultdb",
+                host=f"{os.getenv('db_host')}",
+                password=f"{os.getenv('db_pass')}",
+                read_timeout=timeout,
+                port=18940,
+                user=f"{os.getenv('db_user')}",
+                write_timeout=timeout,
+            )
         ttsqueue.append(f"{ctx.author.id},{msg}")
         while len(ttsqueue) != 0:
             while vc.is_playing():
