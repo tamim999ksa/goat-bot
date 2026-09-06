@@ -604,10 +604,7 @@ async def tts(ctx: Context, *, msg):
                     stream = BytesIO(audio.collect())
                     stream.seek(0)
                     audio = discord.FFmpegPCMAudio(stream, pipe=True)
-
-                    if ctx.author.voice and len(ctx.author.voice.channel.members) == 2 and 539174363795292200 in ctx.author.voice.channel.members:
-                        vc.play(discord.FFmpegPCMAudio(BytesIO(gTTS(text="Festive, I do not consent to being harrased", lang="en",slow=False).write_to_fp()),pipe=True))
-                        vc.play(audio)
+                    vc.play(audio)
                     try:
                         ttsqueue.popleft()
                     except IndexError:
