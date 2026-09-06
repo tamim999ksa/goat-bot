@@ -419,7 +419,7 @@ async def ttstest(ctx, model, *, msg):
 #            await vc.play(audiofile,after=lambda e: print("done"))
 #            await interaction.send("Playing..")
 
-ttsdb = None
+
 async def tts_autocomplete(
         interaction: discord.Interaction,
         current: str
@@ -434,7 +434,6 @@ async def tts_autocomplete(
 @bot.tree.command(name="ttslang", description="Changes the voice language used by the tts")
 @app_commands.autocomplete(lang=tts_autocomplete)
 async def ttslang(interaction: discord.Interaction, lang: str):
-    global ttsdb
     try:
         timeout = 10
         ttsdb = pymysql.connect(
@@ -453,12 +452,10 @@ async def ttslang(interaction: discord.Interaction, lang: str):
         await interaction.response.send_message(f"Your language was changed to: {gtts.tts.tts_langs().get(lang)}")
     except Exception as e:
         traceback.print_exc()
-    finally:
-        ttsdb.close()
+
 
 @bot.tree.command(name="ttsmodel", description="Changes the model for tts (gtts (google) or fishtts (fish audio))")
 async def ttsmodel(interaction: discord.Interaction, model: Literal['gtts', 'fishtts']):
-    global ttsdb
     try:
         timeout = 10
         ttsdb = pymysql.connect(
@@ -477,12 +474,9 @@ async def ttsmodel(interaction: discord.Interaction, model: Literal['gtts', 'fis
         await interaction.response.send_message(f"Your model was changed to: {model}")
     except Exception as e:
         traceback.print_exc()
-    finally:
-        ttsdb.close()
 
 @bot.tree.command(name="modelid", description="Used for fish audio (get the ids from https://fish.audio/app/discovery/)")
 async def ttsmodel(interaction: discord.Interaction, model: str):
-    global ttsdb
     try:
         timeout = 10
         ttsdb = pymysql.connect(
@@ -501,12 +495,10 @@ async def ttsmodel(interaction: discord.Interaction, model: str):
         await interaction.response.send_message(f"Your model id was changed to: {model}")
     except Exception as e:
         traceback.print_exc()
-    finally:
-        ttsdb.close()
+
 
 @bot.tree.command(name="genaimodelid", description="Used for fish audio (get the ids from https://fish.audio/app/discovery/)")
 async def ttsmodel(interaction: discord.Interaction, model: str):
-    global ttsdb
     try:
         timeout = 10
         ttsdb = pymysql.connect(
@@ -525,8 +517,7 @@ async def ttsmodel(interaction: discord.Interaction, model: str):
         await interaction.response.send_message(f"Genai's model id was changed to: {model}")
     except Exception as e:
         traceback.print_exc()
-    finally:
-        ttsdb.close()
+
 
 @bot.command()
 async def forcestop(ctx):
@@ -541,11 +532,10 @@ async def forcestop(ctx):
 
 ttsqueue = collections.deque()
 last_user_talked = None
-
 @bot.command()
 async def tts(ctx: Context, *, msg):
 
-    global last_user_talked, ttsdb
+    global last_user_talked
     #voice_channel = ctx.author.voice.channel
     if ctx.voice_client is None and ctx.author.id != 974297735559806986:
         vc = await ctx.author.voice.channel.connect()
@@ -663,8 +653,6 @@ async def tts(ctx: Context, *, msg):
 
     except Exception as e:
         traceback.print_exc()
-    finally:
-        ttsdb.close()
 
 async def run():
     try:
