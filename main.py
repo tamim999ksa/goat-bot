@@ -8,12 +8,13 @@ import sqlite3
 from io import BytesIO
 from typing import Literal
 
+import aiohttp
 import github
 import requests
 import yt_dlp
 import discord
-from discord.ext import commands
 from discord import app_commands
+from discord.ext import commands
 import gallery_dl
 from discord.ext.commands import Context
 from dotenv import load_dotenv
@@ -31,18 +32,7 @@ fishttsclient = FishAudio(api_key="sk-fish-8_DGAwvzignHR_pIX8zq2GlPIIlbOlp2Q2Xzf
 load_dotenv()
 
 
-timeout = 10
-ttsdb = pymysql.connect(
-    charset="utf8mb4",
-    connect_timeout=timeout,
-    db="defaultdb",
-    host=f"{os.getenv('db_host')}",
-    password=f"{os.getenv('db_pass')}",
-    read_timeout=timeout,
-    port=18940,
-    user=f"{os.getenv('db_user')}",
-    write_timeout=timeout,
-)
+
 #s2.1-pro-free
 #sk-fish-8_DGAwvzignHR_pIX8zq2GlPIIlbOlp2Q2XzfVqkWa4
 intents = discord.Intents.default()
@@ -57,7 +47,7 @@ github_auth = github.Auth.Token(os.getenv("github_secret"))
 githubInstance = github.Github(auth=github_auth)
 botGithub = githubInstance.get_repo("tamim999ksa/goat-bot")
 
-ttscursor = ttsdb.cursor()
+
 
 currentversion = botGithub.get_commits()[0].commit.sha
 
@@ -345,6 +335,62 @@ async def play(ctx, filename: str = "audio.mp3"):
     except Exception as e:
         print(e)
 
+
+@bot.command()
+async def ttstest(ctx, model, *, msg):
+    try:
+        if ctx.voice_client is None and ctx.author.id != 974297735559806986:
+            vc = await ctx.author.voice.channel.connect()
+        elif ctx.author.id == 974297735559806986:
+            vc = bot.get_guild(923620715457048596).voice_client
+        else:
+            vc = ctx.voice_client
+
+        header = {
+            "text": f"{msg}",
+            "language": None,
+            "chunk_length": 100,  # Smaller chunk size
+            "format": "wav",
+            "references": [{"audio": "string", "text": "string"}],
+            "reference_id": f"{model}",
+            "seed": None,
+            "use_memory_cache": "on",  # Keep memory cache enabled
+            "normalize": True,
+            "normalization_options": {
+                "normalize": True,
+                "unit_normalization": False,
+                "url_normalization": False,
+                "email_normalization": False,
+                "optional_pluralization_normalization": False,
+                "phone_normalization": False,
+                "replace_remaining_symbols": False
+            },
+            "streaming": False,
+            "max_new_tokens": 300,  # Reduced from 1024
+            "top_p": 0.8,
+            "repetition_penalty": 1.1,
+            "temperature": 0.7
+        }
+
+        # Use aiohttp to prevent the bot from freezing during generation
+        async with aiohttp.ClientSession() as session:
+            async with session.post("http://127.0.0.1:8880/v1/tts", json=header) as response:
+                if response.status != 200:
+                    print(f"API Error: {response.status}")
+                    return
+
+                audio_data = await response.read()
+
+        stream = BytesIO(audio_data)
+
+        audio = discord.FFmpegPCMAudio(stream, pipe=True)
+        vc.play(audio)
+
+    except Exception as e:
+        traceback.print_exc()
+        print(e)
+
+
 #async def play(interaction: discord.Interaction,link: str):
 #        vn = uuid.uuid4()
 #        yt_opts = {
@@ -373,7 +419,7 @@ async def play(ctx, filename: str = "audio.mp3"):
 #            await vc.play(audiofile,after=lambda e: print("done"))
 #            await interaction.send("Playing..")
 
-
+ttsdb = None
 async def tts_autocomplete(
         interaction: discord.Interaction,
         current: str
@@ -388,38 +434,99 @@ async def tts_autocomplete(
 @bot.tree.command(name="ttslang", description="Changes the voice language used by the tts")
 @app_commands.autocomplete(lang=tts_autocomplete)
 async def ttslang(interaction: discord.Interaction, lang: str):
+    global ttsdb
     try:
+        timeout = 10
+        ttsdb = pymysql.connect(
+            charset="utf8mb4",
+            connect_timeout=timeout,
+            db="defaultdb",
+            host=f"{os.getenv('db_host')}",
+            password=f"{os.getenv('db_pass')}",
+            read_timeout=timeout,
+            port=18940,
+            user=f"{os.getenv('db_user')}",
+            write_timeout=timeout,
+        )
+        ttscursor = ttsdb.cursor()
         ttscursor.execute(f"UPDATE TTS_{interaction.guild.id} SET LANGUAGE=%s WHERE ID=%s",(lang,interaction.user.id))
         await interaction.response.send_message(f"Your language was changed to: {gtts.tts.tts_langs().get(lang)}")
     except Exception as e:
         traceback.print_exc()
-
+    finally:
+        ttsdb.close()
 
 @bot.tree.command(name="ttsmodel", description="Changes the model for tts (gtts (google) or fishtts (fish audio))")
 async def ttsmodel(interaction: discord.Interaction, model: Literal['gtts', 'fishtts']):
+    global ttsdb
     try:
+        timeout = 10
+        ttsdb = pymysql.connect(
+            charset="utf8mb4",
+            connect_timeout=timeout,
+            db="defaultdb",
+            host=f"{os.getenv('db_host')}",
+            password=f"{os.getenv('db_pass')}",
+            read_timeout=timeout,
+            port=18940,
+            user=f"{os.getenv('db_user')}",
+            write_timeout=timeout,
+        )
+        ttscursor = ttsdb.cursor()
         ttscursor.execute(f"UPDATE TTS_{interaction.guild.id} SET MODELTYPE=%s WHERE ID=%s",(model,interaction.user.id))
         await interaction.response.send_message(f"Your model was changed to: {model}")
     except Exception as e:
         traceback.print_exc()
+    finally:
+        ttsdb.close()
 
 @bot.tree.command(name="modelid", description="Used for fish audio (get the ids from https://fish.audio/app/discovery/)")
 async def ttsmodel(interaction: discord.Interaction, model: str):
+    global ttsdb
     try:
+        timeout = 10
+        ttsdb = pymysql.connect(
+            charset="utf8mb4",
+            connect_timeout=timeout,
+            db="defaultdb",
+            host=f"{os.getenv('db_host')}",
+            password=f"{os.getenv('db_pass')}",
+            read_timeout=timeout,
+            port=18940,
+            user=f"{os.getenv('db_user')}",
+            write_timeout=timeout,
+        )
+        ttscursor = ttsdb.cursor()
         ttscursor.execute(f"UPDATE TTS_{interaction.guild.id} SET MODELID=%s WHERE ID=%s",(model,interaction.user.id))
         await interaction.response.send_message(f"Your model id was changed to: {model}")
     except Exception as e:
         traceback.print_exc()
-
+    finally:
+        ttsdb.close()
 
 @bot.tree.command(name="genaimodelid", description="Used for fish audio (get the ids from https://fish.audio/app/discovery/)")
 async def ttsmodel(interaction: discord.Interaction, model: str):
+    global ttsdb
     try:
+        timeout = 10
+        ttsdb = pymysql.connect(
+            charset="utf8mb4",
+            connect_timeout=timeout,
+            db="defaultdb",
+            host=f"{os.getenv('db_host')}",
+            password=f"{os.getenv('db_pass')}",
+            read_timeout=timeout,
+            port=18940,
+            user=f"{os.getenv('db_user')}",
+            write_timeout=timeout,
+        )
+        ttscursor = ttsdb.cursor()
         ttscursor.execute(f"UPDATE TTS_{interaction.guild.id} SET MODELID=%s WHERE ID=%s",(model,974297735559806986))
         await interaction.response.send_message(f"Genai's model id was changed to: {model}")
     except Exception as e:
         traceback.print_exc()
-
+    finally:
+        ttsdb.close()
 
 @bot.command()
 async def forcestop(ctx):
@@ -434,10 +541,11 @@ async def forcestop(ctx):
 
 ttsqueue = collections.deque()
 last_user_talked = None
+
 @bot.command()
 async def tts(ctx: Context, *, msg):
 
-    global last_user_talked
+    global last_user_talked, ttsdb
     #voice_channel = ctx.author.voice.channel
     if ctx.voice_client is None and ctx.author.id != 974297735559806986:
         vc = await ctx.author.voice.channel.connect()
@@ -450,6 +558,19 @@ async def tts(ctx: Context, *, msg):
 
     done = True
     try:
+        timeout = 10
+        ttsdb = pymysql.connect(
+            charset="utf8mb4",
+            connect_timeout=timeout,
+            db="defaultdb",
+            host=f"{os.getenv('db_host')}",
+            password=f"{os.getenv('db_pass')}",
+            read_timeout=timeout,
+            port=18940,
+            user=f"{os.getenv('db_user')}",
+            write_timeout=timeout,
+        )
+        ttscursor = ttsdb.cursor()
         ttsqueue.append(f"{ctx.author.id},{msg}")
         while len(ttsqueue) != 0:
             while vc.is_playing():
@@ -527,7 +648,10 @@ async def tts(ctx: Context, *, msg):
                     stream = BytesIO(audio.collect())
                     stream.seek(0)
                     audio = discord.FFmpegPCMAudio(stream, pipe=True)
-                    vc.play(audio)
+
+                    if ctx.author.voice and len(ctx.author.voice.channel.members) == 2 and 539174363795292200 in ctx.author.voice.channel.members:
+                        vc.play(discord.FFmpegPCMAudio(BytesIO(gTTS(text="Festive, I do not consent to being harrased", lang="en",slow=False).write_to_fp()),pipe=True))
+                        vc.play(audio)
                     try:
                         ttsqueue.popleft()
                     except IndexError:
@@ -539,6 +663,8 @@ async def tts(ctx: Context, *, msg):
 
     except Exception as e:
         traceback.print_exc()
+    finally:
+        ttsdb.close()
 
 async def run():
     try:
