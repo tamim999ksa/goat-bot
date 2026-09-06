@@ -44,7 +44,7 @@ ttsdb = pymysql.connect(
     user=f"{os.getenv('db_user')}",
     write_timeout=timeout,
 )
-ttscursor = ttsdb.cursor()
+
 #s2.1-pro-free
 #sk-fish-8_DGAwvzignHR_pIX8zq2GlPIIlbOlp2Q2XzfVqkWa4
 intents = discord.Intents.default()
@@ -59,7 +59,7 @@ github_auth = github.Auth.Token(os.getenv("github_secret"))
 githubInstance = github.Github(auth=github_auth)
 botGithub = githubInstance.get_repo("tamim999ksa/goat-bot")
 
-
+ttscursor = ttsdb.cursor()
 
 currentversion = botGithub.get_commits()[0].commit.sha
 
@@ -532,7 +532,6 @@ async def tts(ctx: Context, *, msg):
         while len(ttsqueue) != 0:
             while vc.is_playing():
                 await asyncio.sleep(0)
-            ttsdb.ping()
             if len(ttsqueue) != 0:
                 ttsrequest = ttsqueue[0].split(",",1)
             else:
