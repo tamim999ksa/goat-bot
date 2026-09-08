@@ -634,8 +634,6 @@ async def avif(interaction: discord.Interaction, video:discord.Attachment=None, 
             file = await video.save(fp=str(vn)+"."+video.filename.split(".",1)[1])
             print(str(vn)+"."+video.filename.split(".",1)[1])
             ffmpeg_cmd = [
-                'heroku'
-                'run'
                 'ffmpeg',
                 '-y',
                 '-i', os.path.abspath(os.path.curdir+rf"/"+str(vn)+"."+video.filename.split(".",1)[1]),
@@ -657,6 +655,7 @@ async def avif(interaction: discord.Interaction, video:discord.Attachment=None, 
                 del convertedVideo
             else:
                 await interaction.edit_original_response(content="Conversion failed")
+                print(prc.returncode)
                 del prc
 
 
@@ -665,51 +664,53 @@ async def avif(interaction: discord.Interaction, video:discord.Attachment=None, 
         except Exception as e:
             traceback.print_exc()
             print(e)
+
     elif videolink and not video:
-        await interaction.response.send_message("Wait for download/conversion.")
-        vn = uuid.uuid4()
-        yt_opts ={
-            'cookiefile': fr'{os.path.abspath(os.path.curdir)}/cookies.txt',
-            'format_sort': ['vcodec:h264'],
-            'extractor_args': {'youtube': {'player_client': ['default', 'web_embedded']}},
-            'http_headers': {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
-                                           'AppleWebKit/537.36 (KHTML, like Gecko)'
-                                           'Chrome/120.0.0.0 Safari/537.36'},
-            'outtmpl': {'default': fr'{os.path.abspath(os.path.curdir)}/{vn}.%(ext)s'},
+        try:
+            await interaction.response.send_message("Wait for download/conversion.")
+            vn = uuid.uuid4()
+            yt_opts ={
+                'cookiefile': fr'{os.path.abspath(os.path.curdir)}/cookies.txt',
+                'format_sort': ['vcodec:h264'],
+                'extractor_args': {'youtube': {'player_client': ['default', 'web_embedded']}},
+                'http_headers': {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+                                               'AppleWebKit/537.36 (KHTML, like Gecko)'
+                                               'Chrome/120.0.0.0 Safari/537.36'},
+                'outtmpl': {'default': fr'{os.path.abspath(os.path.curdir)}/{vn}.%(ext)s'},
 
-        }
-        with yt_dlp.YoutubeDL(yt_opts) as yt:
-            yt.download(videolink)
-        ffmpeg_cmd = [
-            'heroku',
-            'run',
-            'ffmpeg',
-            '-y',
-            '-i', os.path.abspath(os.path.curdir+"/"+str(vn)+".mp4"),
-            '-c:v', 'libsvtav1',
-            '-crf', '30',
-            '-b:v', '0',
-            '-f', 'avif',
-            '-loop', '0',
-            '-pix_fmt', 'yuv420p',
-            os.path.abspath(os.path.curdir + rf"/" + str(vn)) + ".avif"
-        ]
+            }
+            with yt_dlp.YoutubeDL(yt_opts) as yt:
+                yt.download(videolink)
+            ffmpeg_cmd = [
+                'ffmpeg',
+                '-y',
+                '-i', os.path.abspath(os.path.curdir+"/"+str(vn)+".mp4"),
+                '-c:v', 'libsvtav1',
+                '-crf', '30',
+                '-b:v', '0',
+                '-f', 'avif',
+                '-loop', '0',
+                '-pix_fmt', 'yuv420p',
+                os.path.abspath(os.path.curdir + rf"/" + str(vn)) + ".avif"
+            ]
 
-        prc = subprocess.run(ffmpeg_cmd, capture_output=True, text=True, check=True)
-        print(prc.returncode)
-        if prc.returncode == 0:
-            converted = discord.File(os.path.abspath(os.path.curdir) + '/' + str(vn) + ".avif")
-            await interaction.edit_original_response(content=None, attachments=[converted])
-            del prc
-            del converted
-        else:
-            await interaction.edit_original_response(content="Conversion failed.")
-            del prc
+            prc = subprocess.run(ffmpeg_cmd, capture_output=True, text=True, check=True)
+            print(prc.returncode)
+            if prc.returncode == 0:
+                converted = discord.File(os.path.abspath(os.path.curdir) + '/' + str(vn) + ".avif")
+                await interaction.edit_original_response(content=None, attachments=[converted])
+                del prc
+                del converted
+            else:
+                await interaction.edit_original_response(content="Conversion failed.")
+                del prc
 
 
-        os.remove(os.path.abspath(os.path.curdir+"/"+str(vn)+".mp4"))
-        os.remove(os.path.abspath(os.path.curdir + rf"/" + str(vn)) + ".avif")
-
+            os.remove(os.path.abspath(os.path.curdir+"/"+str(vn)+".mp4"))
+            os.remove(os.path.abspath(os.path.curdir + rf"/" + str(vn)) + ".avif")
+        except Exception as e:
+            traceback.print_exc()
+            print(e)
 
 async def run():
     try:
