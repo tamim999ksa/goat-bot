@@ -1,6 +1,7 @@
 import collections
 import os
 import asyncio.subprocess
+import subprocess
 import traceback
 import typing
 import uuid
@@ -616,6 +617,102 @@ async def tts(ctx: Context, *, msg):
 
     except Exception as e:
         traceback.print_exc()
+
+@bot.tree.command(name="avif",description="Converts video or video link to convert into avif (same as gif but smaller size)")
+async def avif(interaction: discord.Interaction, video:discord.Attachment=None, videolink:str=None):
+    if video is None and videolink is None:
+        await interaction.response.send_message("You didnt put anything to convert")
+        return
+    if video is not None and videolink is not None:
+        await interaction.response.send_message("Only use one type of input.")
+        return
+
+    if video and not videolink:
+        try:
+            vn = uuid.uuid4()
+            file = await video.save(fp=str(vn)+"."+video.filename.split(".",1)[1])
+            print(str(vn)+"."+video.filename.split(".",1)[1])
+            ffmpeg_cmd = [
+                'ffmpeg',
+                '-y',
+                '-i', os.path.abspath(os.path.curdir+rf"/"+str(vn)+"."+video.filename.split(".",1)[1]),
+                '-c:v', 'libsvtav1',
+                '-crf', '30',
+                '-b:v', '0',
+                '-f', 'avif',
+                '-loop', '0',
+                '-pix_fmt', 'yuv420p',
+                os.path.abspath(os.path.curdir + rf"/"+str(vn))+".avif"
+            ]
+
+            prc = subprocess.run(ffmpeg_cmd, capture_output=True,text=True,check=True)
+            print(prc.returncode)
+            if prc.returncode == 0:
+                convertedVideo = discord.File(os.path.abspath(os.path.curdir + rf"/"+str(vn))+".avif")
+                await interaction.response.send_message(file=convertedVideo)
+                del prc
+                del convertedVideo
+            else:
+                await interaction.response.send_message("Conversion failed")
+                del prc
+
+
+            os.remove(str(vn)+"."+video.filename.split(".",1)[1])
+            os.remove(os.path.abspath(os.path.curdir + rf"/"+str(vn))+".avif")
+        except Exception as e:
+            traceback.print_exc()
+            print(e)
+    elif videolink and not video:
+        await interaction.response.send_message("Wait for download/conversion.")
+        vn = uuid.uuid4()
+        yt_opts = {
+            'recode_video': 'avif',
+            'cookiefile': fr'{os.path.abspath(os.path.curdir)}/cookies.txt',
+            'format_sort': ['vcodec:h264'],
+            'extractor_args': {'youtube': {'player_client': ['default', 'web_embedded']}},
+            'http_headers': {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+                                           'AppleWebKit/537.36 (KHTML, like Gecko)'
+                                           'Chrome/120.0.0.0 Safari/537.36'},
+            'outtmpl': {'default': fr'{os.path.abspath(os.path.curdir)}/{vn}.%(ext)s'},
+
+            'postprocessor_args': {
+                'VideoConvertor': [
+                    '-crf', '30',
+                    '-b:v', '0',
+                    '-pix_fmt', 'yuv420p'
+                ]
+            }
+        }
+        with yt_dlp.YoutubeDL(yt_opts) as yt:
+            yt.download(videolink)
+        ffmpeg_cmd = [
+            'ffmpeg',
+            '-y',
+            '-i', os.path.abspath(os.path.curdir+"/"+str(vn)+".mp4"),
+            '-c:v', 'libsvtav1',
+            '-crf', '30',
+            '-b:v', '0',
+            '-f', 'avif',
+            '-loop', '0',
+            '-pix_fmt', 'yuv420p',
+            os.path.abspath(os.path.curdir + rf"/" + str(vn)) + ".avif"
+        ]
+
+        prc = subprocess.run(ffmpeg_cmd, capture_output=True, text=True, check=True)
+        print(prc.returncode)
+        if prc.returncode == 0:
+            converted = discord.File(os.path.abspath(os.path.curdir) + '/' + str(vn) + ".avif")
+            await interaction.edit_original_response(content=None, attachments=[converted])
+            del prc
+            del converted
+        else:
+            await interaction.edit_original_response(content="Conversion failed.")
+            del prc
+
+
+        os.remove(os.path.abspath(os.path.curdir+"/"+str(vn)+".mp4"))
+        os.remove(os.path.abspath(os.path.curdir + rf"/" + str(vn)) + ".avif")
+
 
 async def run():
     try:
