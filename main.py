@@ -629,10 +629,13 @@ async def avif(interaction: discord.Interaction, video:discord.Attachment=None, 
 
     if video and not videolink:
         try:
+            await interaction.response.send_message("Wait for conversion")
             vn = uuid.uuid4()
             file = await video.save(fp=str(vn)+"."+video.filename.split(".",1)[1])
             print(str(vn)+"."+video.filename.split(".",1)[1])
             ffmpeg_cmd = [
+                'heroku'
+                'run'
                 'ffmpeg',
                 '-y',
                 '-i', os.path.abspath(os.path.curdir+rf"/"+str(vn)+"."+video.filename.split(".",1)[1]),
@@ -649,11 +652,11 @@ async def avif(interaction: discord.Interaction, video:discord.Attachment=None, 
             print(prc.returncode)
             if prc.returncode == 0:
                 convertedVideo = discord.File(os.path.abspath(os.path.curdir + rf"/"+str(vn))+".avif")
-                await interaction.response.send_message(file=convertedVideo)
+                await interaction.edit_original_response(content=None, attachments=[convertedVideo])
                 del prc
                 del convertedVideo
             else:
-                await interaction.response.send_message("Conversion failed")
+                await interaction.edit_original_response(content="Conversion failed")
                 del prc
 
 
@@ -665,8 +668,7 @@ async def avif(interaction: discord.Interaction, video:discord.Attachment=None, 
     elif videolink and not video:
         await interaction.response.send_message("Wait for download/conversion.")
         vn = uuid.uuid4()
-        yt_opts = {
-            'recode_video': 'avif',
+        yt_opts ={
             'cookiefile': fr'{os.path.abspath(os.path.curdir)}/cookies.txt',
             'format_sort': ['vcodec:h264'],
             'extractor_args': {'youtube': {'player_client': ['default', 'web_embedded']}},
@@ -675,17 +677,12 @@ async def avif(interaction: discord.Interaction, video:discord.Attachment=None, 
                                            'Chrome/120.0.0.0 Safari/537.36'},
             'outtmpl': {'default': fr'{os.path.abspath(os.path.curdir)}/{vn}.%(ext)s'},
 
-            'postprocessor_args': {
-                'VideoConvertor': [
-                    '-crf', '30',
-                    '-b:v', '0',
-                    '-pix_fmt', 'yuv420p'
-                ]
-            }
         }
         with yt_dlp.YoutubeDL(yt_opts) as yt:
             yt.download(videolink)
         ffmpeg_cmd = [
+            'heroku',
+            'run',
             'ffmpeg',
             '-y',
             '-i', os.path.abspath(os.path.curdir+"/"+str(vn)+".mp4"),
