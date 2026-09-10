@@ -236,7 +236,7 @@ async def on_message(msg: discord.Message):
                     vn = uuid.uuid4()
                     yt_opts = {
                                # 'cookiesfrombrowser': ('firefox', None, None, None),
-                        		'cookiefile': fr'{os.path.abspath(os.path.curdir)}/cookies.txt',
+          #              		'cookiefile': fr'{os.path.abspath(os.path.curdir)}/cookies.txt',
                         		'format_sort': ['vcodec:h264'],
                                 'merge_output_format': 'mp4',
                                 'extractor_args': {'youtube': {'player_client': ['default', 'web_embedded']}},
@@ -256,7 +256,7 @@ async def on_message(msg: discord.Message):
                         vn = uuid.uuid4()
                         #prc = await asyncio.subprocess.create_subprocess_exec(*['gallery-dl.exe', '-f' f'{vn}.jpg', '-D', fr'C:\Users\tamim\PycharmProjects\didybot', f'{msg.content}'])
                         gallery_dl.config.set(("extractor",), "filename", f"{vn}"".{extension}")
-                        gallery_dl.config.set(["extractor", ], "cookies", f"{os.path.abspath(os.path.curdir)}/cookies.txt")
+#                       gallery_dl.config.set(["extractor", ], "cookies", f"{os.path.abspath(os.path.curdir)}/cookies.txt")
                         gallery_dl.config.set(("extractor",), "directory", "")
                         gallery_dl.config.set(("extractor",), "base-directory", "")
                         gallery_dl.config.set(("extractor", "tiktok"),  "audio",  False)
