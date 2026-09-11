@@ -1,31 +1,31 @@
-import asyncio.subprocess
 import collections
 import os
+import asyncio.subprocess
 import subprocess
 import traceback
 import typing
 import uuid
+import sqlite3
 from io import BytesIO
 from typing import Literal
 
 import aiohttp
-import discord
-import gallery_dl
 import github
-import gtts
-import pymysql
 import requests
 import yt_dlp
-from dbutils.pooled_db import PooledDB
+import discord
 from discord import app_commands
 from discord.ext import commands
+import gallery_dl
 from discord.ext.commands import Context
 from dotenv import load_dotenv
-from fishaudio import FishAudio
 from fishaudio.types import Voice
 from gtts import gTTS
+import gtts
+import pymysql
+from fishaudio import FishAudio
+from fishaudio.utils import save
 
-#from fishaudio.utils import save
 
 fishttsclient = FishAudio(api_key="sk-fish-8_DGAwvzignHR_pIX8zq2GlPIIlbOlp2Q2XzfVqkWa4")
 
@@ -34,6 +34,17 @@ load_dotenv()
 
 
 timeout = 10
+ttsdb = pymysql.connect(
+    charset="utf8mb4",
+    connect_timeout=timeout,
+    db="defaultdb",
+    host=f"{os.getenv('db_host')}",
+    password=f"{os.getenv('db_pass')}",
+    read_timeout=timeout,
+    port=18940,
+    user=f"{os.getenv('db_user')}",
+    write_timeout=timeout,
+)
 
 #s2.1-pro-free
 #sk-fish-8_DGAwvzignHR_pIX8zq2GlPIIlbOlp2Q2XzfVqkWa4
@@ -49,18 +60,11 @@ github_auth = github.Auth.Token(os.getenv("github_secret"))
 githubInstance = github.Github(auth=github_auth)
 botGithub = githubInstance.get_repo("tamim999ksa/goat-bot")
 
+ttscursor = ttsdb.cursor()
+
 currentversion = botGithub.get_commits()[0].commit.sha
 
-dbpool = PooledDB(
-    creator=pymysql,
-    maxconnections=5,
-    ping=1,
-    host=os.getenv("db_host"),
-    password=os.getenv("db_pass"),
-    user=os.getenv('db_user'),
-    database="defaultdb",
-    autocommit=True
-)
+
 #print(list)
 
 class ChangePageButton(discord.ui.Button):
@@ -189,7 +193,7 @@ async def serverstatus(interaction: discord.Interaction):
                         Players: {plrcount}
                         {players}"""
     )
-    await interaction.response.send_message(embed=embed)
+    await interaction.send(embed=embed)
 
 
 
@@ -199,9 +203,9 @@ async def startserver(interaction: discord.Interaction):
     check = server_request("resources")
     status = check.json()
     if status.get('attributes').get('current_state') == "starting":
-        await interaction.response.send_message("Server is currently starting. Please wait.")
+        await interaction.send("Server is currently starting. Please wait.")
     elif status.get('attributes').get('current_state') == "offline":
-        await interaction.response.send_message("Starting server...")
+        await interaction.send("Starting server...")
         request = requests.post(
             "https://control.sparkedhost.us/api/client/servers/26d0069e-84b7-4408-90fb-432652b9a90b/power",
             headers={
@@ -214,11 +218,11 @@ async def startserver(interaction: discord.Interaction):
         )
         print(request.status_code)
         if request.status_code == 204:
-            await interaction.response.send_message("Starting server...")
+            await interaction.send("Starting server...")
         else:
-            await interaction.response.send_message("An error occurred.")
+            await interaction.send("An error occurred.")
     elif status.get('attributes').get('current_state') == "running":
-        await interaction.response.send_message("Server is already on.")
+        await interaction.send("Server is already on.")
 
 gallery_dl.config.load(f"{os.path.abspath(os.path.curdir)}/gdConfig.json")
 @bot.event
@@ -232,6 +236,7 @@ async def on_message(msg: discord.Message):
                     vn = uuid.uuid4()
                     yt_opts = {
                                # 'cookiesfrombrowser': ('firefox', None, None, None),
+          #              		'cookiefile': fr'{os.path.abspath(os.path.curdir)}/cookies.txt',
                         	   # 'cookiefile': fr'{os.path.abspath(os.path.curdir)}/cookies.txt',
                         		'format_sort': ['vcodec:h264'],
                                 'merge_output_format': 'mp4',
@@ -252,6 +257,7 @@ async def on_message(msg: discord.Message):
                         vn = uuid.uuid4()
                         #prc = await asyncio.subprocess.create_subprocess_exec(*['gallery-dl.exe', '-f' f'{vn}.jpg', '-D', fr'C:\Users\tamim\PycharmProjects\didybot', f'{msg.content}'])
                         gallery_dl.config.set(("extractor",), "filename", f"{vn}"".{extension}")
+#                       gallery_dl.config.set(["extractor", ], "cookies", f"{os.path.abspath(os.path.curdir)}/cookies.txt")
                        #gallery_dl.config.set(["extractor", ], "cookies", f"{os.path.abspath(os.path.curdir)}/cookies.txt")
                         gallery_dl.config.set(("extractor",), "directory", "")
                         gallery_dl.config.set(("extractor",), "base-directory", "")
@@ -443,72 +449,38 @@ async def tts_autocomplete(
 @bot.tree.command(name="ttslang", description="Changes the voice language used by the tts")
 @app_commands.autocomplete(lang=tts_autocomplete)
 async def ttslang(interaction: discord.Interaction, lang: str):
-    ttsdb = None
-    ttscursor = None
     try:
-        ttsdb = dbpool.connection()
-        ttscursor = ttsdb.cursor()
         ttscursor.execute(f"UPDATE TTS_{interaction.guild.id} SET LANGUAGE=%s WHERE ID=%s",(lang,interaction.user.id))
         await interaction.response.send_message(f"Your language was changed to: {gtts.tts.tts_langs().get(lang)}")
     except Exception as e:
         traceback.print_exc()
-    finally:
-        if ttscursor:
-            ttscursor.close()
-        if ttsdb:
-            ttsdb.close()
 
 
 @bot.tree.command(name="ttsmodel", description="Changes the model for tts (gtts (google) or fishtts (fish audio))")
 async def ttsmodel(interaction: discord.Interaction, model: Literal['gtts', 'fishtts']):
-    ttsdb = None
-    ttscursor = None
     try:
-        ttsdb = dbpool.connection()
-        ttscursor = ttsdb.cursor()
         ttscursor.execute(f"UPDATE TTS_{interaction.guild.id} SET MODELTYPE=%s WHERE ID=%s",(model,interaction.user.id))
         await interaction.response.send_message(f"Your model was changed to: {model}")
     except Exception as e:
         traceback.print_exc()
-    finally:
-        if ttscursor:
-            ttscursor.close()
-        if ttsdb:
-            ttsdb.close()
 
 @bot.tree.command(name="modelid", description="Used for fish audio (get the ids from https://fish.audio/app/discovery/)")
 async def ttsmodel(interaction: discord.Interaction, model: str):
-    ttsdb = None
-    ttscursor = None
     try:
-        ttsdb = dbpool.connection()
-        ttscursor = ttsdb.cursor()
         ttscursor.execute(f"UPDATE TTS_{interaction.guild.id} SET MODELID=%s WHERE ID=%s",(model,interaction.user.id))
         await interaction.response.send_message(f"Your model id was changed to: {model}")
     except Exception as e:
         traceback.print_exc()
-    finally:
-        if ttscursor:
-            ttscursor.close()
-        if ttsdb:
-            ttsdb.close()
+
 
 @bot.tree.command(name="genaimodelid", description="Used for fish audio (get the ids from https://fish.audio/app/discovery/)")
 async def ttsmodel(interaction: discord.Interaction, model: str):
-    ttsdb = None
-    ttscursor = None
     try:
-        ttsdb = dbpool.connection()
-        ttscursor = ttsdb.cursor()
         ttscursor.execute(f"UPDATE TTS_{interaction.guild.id} SET MODELID=%s WHERE ID=%s",(model,974297735559806986))
         await interaction.response.send_message(f"Genai's model id was changed to: {model}")
     except Exception as e:
         traceback.print_exc()
-    finally:
-        if ttscursor:
-            ttscursor.close()
-        if ttsdb:
-            ttsdb.close()
+
 
 @bot.command()
 async def forcestop(ctx):
@@ -536,12 +508,29 @@ async def tts(ctx: Context, *, msg):
         vc = ctx.voice_client
 
 
-    ttsdb = None
-    ttscursor = None
+
     done = True
     try:
-        ttsdb = dbpool.connection()
-        ttscursor = ttsdb.cursor()
+        try:
+            ttsdb.ping()
+        except Exception:
+            print("Database connection lost. Reviving...")
+            try:
+                ttsdb.close()
+            except Exception:
+                pass
+            # Explicitly create a fresh connection to revive it
+            return pymysql.connect(
+                charset="utf8mb4",
+                connect_timeout=timeout,
+                db="defaultdb",
+                host=f"{os.getenv('db_host')}",
+                password=f"{os.getenv('db_pass')}",
+                read_timeout=timeout,
+                port=18940,
+                user=f"{os.getenv('db_user')}",
+                write_timeout=timeout,
+            )
         ttsqueue.append(f"{ctx.author.id},{msg}")
         while len(ttsqueue) != 0:
             while vc.is_playing():
@@ -630,12 +619,6 @@ async def tts(ctx: Context, *, msg):
 
     except Exception as e:
         traceback.print_exc()
-    finally:
-        if ttscursor:
-            ttscursor.close()
-        if ttsdb:
-            ttsdb.close()
-
 
 @bot.tree.command(name="avif",description="Converts video or video link to convert into avif (same as gif but smaller size)")
 async def avif(interaction: discord.Interaction, video:discord.Attachment=None, videolink:str=None):
