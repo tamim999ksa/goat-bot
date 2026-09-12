@@ -522,19 +522,34 @@ async def forcestop(ctx):
 
     vc.stop()
 
+@bot.tree.command(name="join", description="Makes the bot join the voice chat.")
+async def command(interaction: discord.Interaction):
+    if interaction.user.voice:
+        await interaction.user.voice.channel.connect()
+        await interaction.response.send_message("Joined vc successfully.")
+    else:
+        await interaction.response.send_message("You are not in vc", ephemeral=True)
+
 ttsqueue = collections.deque()
 last_user_talked = None
 @bot.command()
 async def tts(ctx: Context, *, msg):
 
     global last_user_talked
-    #voice_channel = ctx.author.voice.channel
-    if ctx.voice_client is None and ctx.author.id != 974297735559806986:
-        vc = await ctx.author.voice.channel.connect()
-    elif ctx.author.id == 974297735559806986:
-        vc = bot.get_guild(923620715457048596).voice_client
-    else:
-        vc = ctx.voice_client
+    voice_client = bot.get_guild(ctx.guild.id).voice_client
+    if not voice_client:
+        return await ctx.reply("Bot is currently not in voice chat. (use /join)")
+    try:
+        vc = bot.get_guild(ctx.guild.id).voice_client
+    except Exception as e:
+        traceback.print_exc()
+        print(e)
+   # if ctx.voice_client is None and ctx.author.id != 974297735559806986:
+   #     vc = await ctx.author.voice.channel.connect()
+   # elif ctx.author.id == 974297735559806986:
+   #     vc = bot.get_guild(923620715457048596).voice_client
+   # else:
+   #     vc = ctx.voice_client
 
 
     ttsdb = None
