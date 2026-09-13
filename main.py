@@ -1,5 +1,6 @@
 import asyncio.subprocess
 import collections
+import logging
 import os
 import subprocess
 import traceback
@@ -191,6 +192,13 @@ async def serverstatus(interaction: discord.Interaction):
                         {players}"""
     )
     await interaction.response.send_message(embed=embed)
+
+
+@bot.event
+async def on_voice_state_update(member:discord.Member, before:discord.VoiceState, after:discord.VoiceState):
+    if len(before.channel.members) == 1:
+        print("no members left")
+        await bot.get_guild(member.guild.id).voice_client.disconnect(force=True)
 
 
 
@@ -530,10 +538,26 @@ async def command(interaction: discord.Interaction):
     else:
         await interaction.response.send_message("You are not in vc", ephemeral=True)
 
+
+def generatetts(ttstype, lang, reference_id, *, message):
+    
+    if ttstype == "gtts":
+        ttsmsg = gTTS(message, lang=lang, slow=False)
+        stream = BytesIO()
+        ttsmsg.write_to_fp(stream)
+        stream.seek(0)
+        return discord.FFmpegPCMAudio(stream,pipe=True)
+    elif ttstype == "fishtts":
+        audio = fishttsclient.tts.stream(text=message, model="s2.1-pro-free", reference_id=reference_id)
+        stream = BytesIO(audio.collect())
+        stream.seek(0)
+        return discord.FFmpegPCMAudio(stream, pipe=True)
+    return logging.error("Invalid Arguments")
+
 ttsqueue = collections.deque()
 last_user_talked = None
 @bot.command()
-async def tts(ctx: Context, *, msg):
+async def tts(ctx: Context, *, msg, ttsqueue=ttsqueue):
 
     global last_user_talked
     voice_client = bot.get_guild(ctx.guild.id).voice_client
@@ -550,7 +574,6 @@ async def tts(ctx: Context, *, msg):
    #     vc = bot.get_guild(923620715457048596).voice_client
    # else:
    #     vc = ctx.voice_client
-
 
     ttsdb = None
     ttscursor = None
@@ -594,18 +617,15 @@ async def tts(ctx: Context, *, msg):
                 else:
                     user_language = getlang[0]
 
-                if last_user_talked == ttsrequest[0]:
-                    ttsmsg = gTTS(text=ttsrequest[1], lang=user_language,slow=False)
-                else:
-                    ttsmsg = gTTS(text=f"{ctx.author.display_name} said: {ttsrequest[1]}", lang=user_language,slow=False)
+                #if last_user_talked == ttsrequest[0]:
+                #    ttsmsg = gTTS(text=ttsrequest[1], lang=user_language,slow=False)
+                #else:
+                #    ttsmsg = gTTS(text=f"{ctx.author.display_name} said: {ttsrequest[1]}", lang=user_language,slow=False)
 
                 last_user_talked = ttsrequest[0]
 
 
-                stream = BytesIO()
-                ttsmsg.write_to_fp(stream)
-                stream.seek(0)
-                ttsaudio = discord.FFmpegPCMAudio(stream,pipe=True)
+                ttsaudio = await asyncio.to_thread(generatetts,ttstype="gtts",lang=user_language,reference_id=None,message=ttsrequest[1])
 
                 if ctx.author.voice.channel == vc.channel:
                     try:
@@ -635,10 +655,7 @@ async def tts(ctx: Context, *, msg):
                                     MODELID: {modelid[0]}
                                 """)
 
-                    audio = fishttsclient.tts.stream(text=ttsrequest[1], model="s2.1-pro-free", reference_id=modelid[0])
-                    stream = BytesIO(audio.collect())
-                    stream.seek(0)
-                    audio = discord.FFmpegPCMAudio(stream, pipe=True)
+                    audio = await asyncio.to_thread(generatetts,ttstype="fishtts",lang=None,reference_id=modelid[0],message=ttsrequest[1])
                     try:
                         vc.play(audio)
                     except ClientException:
@@ -660,6 +677,8 @@ async def tts(ctx: Context, *, msg):
             ttscursor.close()
         if ttsdb:
             ttsdb.close()
+
+
 
 
 @bot.tree.command(name="avif",description="Converts video or video link to convert into avif (same as gif but smaller size)")
@@ -759,6 +778,9 @@ async def avif(interaction: discord.Interaction, video:discord.Attachment=None, 
         except Exception as e:
             traceback.print_exc()
             print(e)
+
+
+
 
 async def run():
     try:
