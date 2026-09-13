@@ -17,7 +17,7 @@ import pymysql
 import requests
 import yt_dlp
 from dbutils.pooled_db import PooledDB
-from discord import app_commands
+from discord import app_commands, ClientException
 from discord.ext import commands
 from discord.ext.commands import Context
 from dotenv import load_dotenv
@@ -608,9 +608,14 @@ async def tts(ctx: Context, *, msg):
                 ttsaudio = discord.FFmpegPCMAudio(stream,pipe=True)
 
                 if ctx.author.voice.channel == vc.channel:
-                    vc.play(ttsaudio)
+                    try:
+                        vc.play(ttsaudio)
+                    except ClientException:
+                        ttsqueue = collections.deque()
+                        break
                 else:
                     print(ctx.author.voice.channel + " " + vc.channel)
+
                 try:
                     ttsqueue.popleft()
                 except IndexError:
@@ -634,7 +639,11 @@ async def tts(ctx: Context, *, msg):
                     stream = BytesIO(audio.collect())
                     stream.seek(0)
                     audio = discord.FFmpegPCMAudio(stream, pipe=True)
-                    vc.play(audio)
+                    try:
+                        vc.play(audio)
+                    except ClientException:
+                        ttsqueue = collections.deque()
+                        break
                     try:
                         ttsqueue.popleft()
                     except IndexError:
