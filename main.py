@@ -138,7 +138,7 @@ class PageView(discord.ui.View):
 
 @bot.tree.command(name="banuser")
 async def banuser(interaction: discord.Interaction,user:str):
-    if interaction.user.id is not 756504591725756537:
+    if interaction.user.id != 756504591725756537:
         return
     ttsdb = None
     ttscursor = None
@@ -159,7 +159,7 @@ async def banuser(interaction: discord.Interaction,user:str):
 
 @bot.tree.command(name="unbanuser")
 async def unbanuser(interaction: discord.Interaction,user:str):
-    if interaction.user.id is not 756504591725756537:
+    if interaction.user.id != 756504591725756537:
         return
     ttsdb = None
     ttscursor = None
