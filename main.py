@@ -685,7 +685,7 @@ async def tts(ctx: Context, *, msg, ttsqueue=ttsqueue):
     try:
         ttsdb = dbpool.connection()
         ttscursor = ttsdb.cursor()
-        ttscursor.execute("SELECT FROM BANNED_USERS WHERE ID=(%s)",ctx.author.id)
+        ttscursor.execute("SELECT ID FROM BANNED_USERS",ctx.author.id)
         if ctx.author.id in ttscursor.fetchall():
             return await ctx.send(f"Fuck you you are banned from using tts <@{ctx.author.id}>")
         ttsqueue.append(f"{ctx.author.id},{msg}")
