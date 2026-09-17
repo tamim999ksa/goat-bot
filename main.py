@@ -1,11 +1,16 @@
 import asyncio.subprocess
 import collections
+import datetime
+import http.cookiejar
 import logging
 import os
+import shutil
 import subprocess
+import time
 import traceback
 import typing
 import uuid
+from http.cookiejar import MozillaCookieJar
 from io import BytesIO
 from typing import Literal
 
@@ -17,6 +22,7 @@ import gtts
 import pymysql
 import requests
 import yt_dlp
+from aiohttp.abc import AbstractCookieJar
 from dbutils.pooled_db import PooledDB
 from discord import app_commands, ClientException
 from discord.ext import commands
@@ -25,20 +31,20 @@ from dotenv import load_dotenv
 from fishaudio import FishAudio
 from fishaudio.types import Voice
 from gtts import gTTS
+import instaloader
+from instaloader import Post, RateController
 
 #from fishaudio.utils import save
-
-fishttsclient = FishAudio(api_key="sk-fish-8_DGAwvzignHR_pIX8zq2GlPIIlbOlp2Q2XzfVqkWa4")
 
 
 load_dotenv()
 
+fishttsclient = FishAudio(api_key=os.getenv("fish_key"))
 
 timeout = 10
 
-#s2.1-pro-free
-#sk-fish-8_DGAwvzignHR_pIX8zq2GlPIIlbOlp2Q2XzfVqkWa4
 intents = discord.Intents.default()
+
 
 intents.voice_states = True
 intents.messages = True
@@ -49,6 +55,13 @@ bot = commands.Bot(command_prefix="d!",intents=intents)
 github_auth = github.Auth.Token(os.getenv("github_secret"))
 githubInstance = github.Github(auth=github_auth)
 botGithub = githubInstance.get_repo("tamim999ksa/goat-bot")
+
+instaclient = instaloader.Instaloader(max_connection_attempts=1,filename_pattern="{target}")
+
+instaclient.load_session_from_file(filename=os.path.abspath(os.path.curdir+"/insta_session"),username="familyfriendlydagoat")
+
+
+
 
 currentversion = botGithub.get_commits()[0].commit.sha
 
@@ -235,7 +248,7 @@ async def on_message(msg: discord.Message):
     if msg.author.id != bot.user.id or not msg.author.bot or msg.author.id == 974297735559806986:
         if bot.user in msg.mentions and msg.content == f"<@{bot.user.id}>":
             await msg.channel.send("https://cdn.discordapp.com/attachments/1487906189655277570/1531896773013143663/e946d224-d9e2-4b7c-b2e0-0b5dc44648e61.gif?ex=6a6ae18b&is=6a69900b&hm=e177666dc4a936b8afc410a47982f1c57ed64185c569bffc64b1c935127d9c1b&")
-        if msg.content.startswith("https://www.instagram") or msg.content.startswith("https://www.tiktok") or msg.content.startswith("https://www.youtube.com/shorts"):
+        if msg.content.startswith("https://www.tiktok") or msg.content.startswith("https://www.youtube.com/shorts"):
             if msg.content.startswith("https://"):
                 try:
                     vn = uuid.uuid4()
@@ -273,6 +286,22 @@ async def on_message(msg: discord.Message):
                         os.remove(fr"{os.path.abspath(os.path.curdir)}/{vn}.jpg")
                     except Exception as e:
                         await msg.channel.send(f"<@{msg.author.id}> An error occurred while trying to download video/image.\n Error: {e}")
+    if msg.content.startswith("https://www.instagram"):
+        vn = uuid.uuid4()
+        post_id = msg.content.split("/")[4]
+        post = Post.from_shortcode(instaclient.context, shortcode=post_id)
+        dl_req = instaclient.download_post(target=str(vn), post=post)
+        if dl_req:
+            if post.is_video:
+                await msg.channel.send(f"Sent by <@{msg.author.id}>:",
+                                       file=discord.File(os.path.abspath(os.path.curdir + fr"/{vn}/{vn}.mp4")))
+            else:
+                await msg.channel.send(f"Sent by <@{msg.author.id}>:",file=discord.File(os.path.abspath(os.path.curdir+fr"/{vn}/{vn}.jpg")))
+        else:
+            await msg.channel.send("Error downloading post.")
+        if os.path.exists(os.path.abspath(os.path.curdir+f"/{vn}")):
+            shutil.rmtree(os.path.abspath(os.path.curdir+f"/{vn}"))
+
     if msg.content.startswith("tts"):
         try:
             ctx = await bot.get_context(msg)
