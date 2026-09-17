@@ -215,6 +215,27 @@ async def on_voice_state_update(member:discord.Member, before:discord.VoiceState
         await bot.get_guild(member.guild.id).voice_client.disconnect(force=True)
 
 
+@bot.tree.command(name="currentid")
+async def cmd(interaction: discord.Interaction,id:str=None):
+    if id is None: id = interaction.user.id
+    ttsdb = None
+    ttscursor = None
+    try:
+        ttsdb = dbpool.connection()
+        ttscursor = ttsdb.cursor()
+        ttscursor.execute(f"SELECT MODELID FROM TTS_{interaction.guild.id} WHERE ID=%s", int(id))
+        modelid = ttscursor.fetchone()
+        await interaction.response.send_message(f"Current modelid: {modelid[0]}")
+
+    except Exception as e:
+        traceback.print_exc()
+    finally:
+        if ttscursor:
+            ttscursor.close()
+        if ttsdb:
+            ttsdb.close()
+
+
 @bot.command()
 async def startserver(interaction: discord.Interaction):
     check = server_request("resources")
