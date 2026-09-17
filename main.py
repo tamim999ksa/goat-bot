@@ -215,8 +215,6 @@ async def on_voice_state_update(member:discord.Member, before:discord.VoiceState
         await bot.get_guild(member.guild.id).voice_client.disconnect(force=True)
 
 
-
-
 @bot.command()
 async def startserver(interaction: discord.Interaction):
     check = server_request("resources")
@@ -306,7 +304,7 @@ async def on_message(msg: discord.Message):
                 if "img_index=" in msg.content:
                     try:
                         print(msg.content.find("img_index=")+1)
-                        await msg.channel.send(f"Sent by <@{msg.author.id}>:",file=discord.File(image_files[int(msg.content[msg.content.find("img_index=")+10])]))
+                        await msg.channel.send(f"Sent by <@{msg.author.id}>:",file=discord.File(sorted(image_files)[int(msg.content[msg.content.find("img_index=")+10])]))
                     except Exception as e:
                         traceback.print_exc()
                         print(e)
