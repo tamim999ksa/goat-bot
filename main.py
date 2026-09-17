@@ -136,6 +136,47 @@ class PageView(discord.ui.View):
         await interaction.response.edit_message(embed=embed, view=self)
 
 
+@bot.tree.command("banuser")
+async def banuser(interaction: discord.Interaction,user:str):
+    if interaction.user.id is not 756504591725756537:
+        return
+    ttsdb = None
+    ttscursor = None
+    try:
+        ttsdb = dbpool.connection()
+        ttscursor = ttsdb.cursor()
+        ttscursor.execute(f"""CREATE TABLE IF NOT EXISTS BANNED_USERS(
+                                                    ID BIGINT PRIMARY KEY NOT NULL
+                                                    );""")
+        ttscursor.execute("INSERT INTO BANNED_USERS VALUES (%s)", int(user))
+    except Exception as e:
+        traceback.print_exc()
+    finally:
+        if ttscursor:
+            ttscursor.close()
+        if ttsdb:
+            ttsdb.close()
+
+@bot.tree.command(name="unbanuser")
+async def unbanuser(interaction: discord.Interaction,user:str):
+    if interaction.user.id is not 756504591725756537:
+        return
+    ttsdb = None
+    ttscursor = None
+    try:
+        ttsdb = dbpool.connection()
+        ttscursor = ttsdb.cursor()
+        ttscursor.execute("DELETE FROM BANNED_USERS WHERE ID=(%s)", int(user))
+    except Exception as e:
+        traceback.print_exc()
+    finally:
+        if ttscursor:
+            ttscursor.close()
+        if ttsdb:
+            ttsdb.close()
+
+
+
 @bot.tree.command(name="searchmodel")
 async def searchmodel(interaction: discord.Interaction, search: str):
     try:
@@ -644,6 +685,9 @@ async def tts(ctx: Context, *, msg, ttsqueue=ttsqueue):
     try:
         ttsdb = dbpool.connection()
         ttscursor = ttsdb.cursor()
+        ttscursor.execute("SELECT FROM BANNED_USERS WHERE ID=(%s)",ctx.author.id)
+        if ctx.author.id in ttscursor.fetchall():
+            return await ctx.send(f"Fuck you you are banned from using tts <@{ctx.author.id}>")
         ttsqueue.append(f"{ctx.author.id},{msg}")
         while len(ttsqueue) != 0:
             while vc.is_playing():
