@@ -136,7 +136,7 @@ class PageView(discord.ui.View):
         await interaction.response.edit_message(embed=embed, view=self)
 
 
-@bot.tree.command("banuser")
+@bot.tree.command(name="banuser")
 async def banuser(interaction: discord.Interaction,user:str):
     if interaction.user.id is not 756504591725756537:
         return
