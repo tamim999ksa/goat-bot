@@ -17,6 +17,8 @@ from typing import Literal
 
 import aiohttp
 import discord
+import fish_audio_sdk
+import fishaudio.core
 import gallery_dl
 import github
 import gtts
@@ -29,7 +31,9 @@ from discord import app_commands, ClientException
 from discord.ext import commands
 from discord.ext.commands import Context
 from dotenv import load_dotenv
+from fish_audio_sdk import TTSRequest
 from fishaudio import FishAudio
+import fishaudio
 from fishaudio.types import Voice
 from gtts import gTTS
 import instaloader
@@ -41,6 +45,7 @@ from instaloader import Post, RateController
 load_dotenv()
 
 fishttsclient = FishAudio(api_key=os.getenv("fish_key"))
+
 
 timeout = 10
 
@@ -302,6 +307,82 @@ async def startserver(interaction: discord.Interaction):
             await interaction.response.send_message("An error occurred.")
     elif status.get('attributes').get('current_state') == "running":
         await interaction.response.send_message("Server is already on.")
+
+@bot.tree.command()
+@app_commands.user_install()
+@app_commands.allowed_installs(guilds=False, users=True)
+@app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+async def download(interaction: discord.Interaction,link:str):
+            await interaction.response.send_message("Downloading...")
+            if not link.startswith("https://www.instagram"):
+                try:
+
+                    vn = uuid.uuid4()
+                    yt_opts = {
+                               # 'cookiesfrombrowser': ('firefox', None, None, None),
+                        	   # 'cookiefile': fr'{os.path.abspath(os.path.curdir)}/cookies.txt',
+                        		'format_sort': ['vcodec:h264'],
+                                'merge_output_format': 'mp4',
+                                'extractor_args': {'youtube': {'player_client': ['default', 'web_embedded']}},
+                                'http_headers': {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+                                'AppleWebKit/537.36 (KHTML, like Gecko)'
+                                'Chrome/120.0.0.0 Safari/537.36'},
+                                'outtmpl': {'default': fr'{os.path.abspath(os.path.curdir)}/{vn}.%(ext)s'}
+                               }
+                    ytd = yt_dlp.YoutubeDL(params=yt_opts)
+                    ytd.download(link)
+
+                    videofile = discord.File(fr"{os.path.abspath(os.path.curdir)}/{vn}.mp4")
+
+                    await interaction.edit_original_response(content=f"Sent by <@{interaction.user.id}>:", attachments=[videofile])
+                    os.remove(fr"{os.path.abspath(os.path.curdir)}/{vn}.mp4")
+                except:
+                    try:
+                        vn = uuid.uuid4()
+                        #prc = await asyncio.subprocess.create_subprocess_exec(*['gallery-dl.exe', '-f' f'{vn}.jpg', '-D', fr'C:\Users\tamim\PycharmProjects\didybot', f'{msg.content}'])
+                        gallery_dl.config.set(("extractor",), "filename", f"{vn}"".{extension}")
+                        #gallery_dl.config.set(["extractor", ], "cookies", f"{os.path.abspath(os.path.curdir)}/cookies.txt")
+                        gallery_dl.config.set(("extractor",), "directory", "")
+                        gallery_dl.config.set(("extractor",), "base-directory", "")
+                        gallery_dl.config.set(("extractor", "tiktok"),  "audio",  False)
+                        gallery_dl.config.set(("extractor",), "user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+                        imgdownload = gallery_dl.job.DownloadJob(link).run()
+
+                        photo = discord.File(fr"{os.path.abspath(os.path.curdir)}/{vn}.jpg")
+                        await interaction.edit_original_response(content=f"Sent by <@{interaction.user.id}>:", attachments=[photo])
+                        os.remove(fr"{os.path.abspath(os.path.curdir)}/{vn}.jpg")
+                    except Exception as e:
+                        await interaction.message.channel.send(f"<@{interaction.message.author.id}> An error occurred while trying to download video/image.\n Error: {e}")
+            if link.startswith("https://www.instagram"):
+                print(link)
+                vn = uuid.uuid4()
+                post_id = link.split("/")[4]
+                post = Post.from_shortcode(instaclient.context, shortcode=post_id)
+                dl_req = instaclient.download_post(target=str(vn), post=post)
+                if dl_req:
+                    if post.is_video:
+                        await interaction.edit_original_response(content=f"Sent by <@{interaction.user.id}>:",
+                                               attachments=[discord.File(os.path.abspath(os.path.curdir + fr"/{vn}/{vn}.mp4"))])
+                    else:
+                        image_files=glob.glob(os.path.abspath(os.path.curdir+fr"/{vn}/*.webp"),recursive=True) + \
+                                    glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.jpg"),recursive=True) + \
+                                    glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.png"),recursive=True) + \
+                                    glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.mp4"), recursive=True) + \
+                                    glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.webm"), recursive=True)
+                        print(image_files)
+                        if "img_index=" in link:
+                            try:
+                                print(link.find("img_index=")+1)
+                                await interaction.edit_original_response(content=f"Sent by <@{interaction.user.id}>:",attachments=[discord.File(sorted(image_files)[int(link[link.find("img_index=")+10])])])
+                            except Exception as e:
+                                traceback.print_exc()
+                                print(e)
+                        else:
+                            await interaction.edit_original_response(content=f"Sent by <@{interaction.user.id}>:",attachments=[discord.File(image_files[0])])
+                else:
+                    await interaction.message.channel.send("Error downloading post.")
+                if os.path.exists(os.path.abspath(os.path.curdir+f"/{vn}")):
+                    shutil.rmtree(os.path.abspath(os.path.curdir+f"/{vn}"))
 
 gallery_dl.config.load(f"{os.path.abspath(os.path.curdir)}/gdConfig.json")
 @bot.event
@@ -643,7 +724,7 @@ async def command(interaction: discord.Interaction):
         await interaction.response.send_message("You are not in vc", ephemeral=True)
 
 
-def generatetts(ttstype, lang, reference_id, *, message):
+def generatetts(ttstype, lang, reference_id, *, message: str):
     
     if ttstype == "gtts":
         ttsmsg = gTTS(message, lang=lang, slow=False)
@@ -672,7 +753,7 @@ async def tts(ctx: Context, *, msg, ttsqueue=ttsqueue):
     except Exception as e:
         traceback.print_exc()
         print(e)
-   # if ctx.voice_client is None and ctx.author.id != 974297735559806986:
+  # if ctx.voice_client is None and ctx.author.id != 974297735559806986:
    #     vc = await ctx.author.voice.channel.connect()
    # elif ctx.author.id == 974297735559806986:
    #     vc = bot.get_guild(923620715457048596).voice_client
