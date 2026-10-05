@@ -735,13 +735,13 @@ def generatetts(ttstype, lang, reference_id, *, message: str,ctx: Context):
     elif ttstype == "fishtts":
         try:
             audio = fishttsclient.tts.stream(text=message, model="s2.1-pro-free", reference_id=reference_id)
+            stream = BytesIO(audio.collect())
+            stream.seek(0)
+            return discord.FFmpegPCMAudio(stream, pipe=True)
         except APIError:
             ctx.message.reply(f"Cant send tts message probably because of your modelid. \n modelid: {reference_id}")
         except Exception as e:
             print(f"Unknown error (ping tamim)\nError: \n{e}\n Traceback:\n {traceback.print_exc()}")
-        stream = BytesIO(audio.collect())
-        stream.seek(0)
-        return discord.FFmpegPCMAudio(stream, pipe=True)
     return logging.error("Invalid Arguments")
 
 ttsqueue = collections.deque()
