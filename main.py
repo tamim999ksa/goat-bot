@@ -32,7 +32,7 @@ from discord.ext import commands
 from discord.ext.commands import Context
 from dotenv import load_dotenv
 from fish_audio_sdk import TTSRequest
-from fishaudio import FishAudio
+from fishaudio import FishAudio, APIError
 import fishaudio
 from fishaudio.types import Voice
 from gtts import gTTS
@@ -372,7 +372,7 @@ async def download(interaction: discord.Interaction,link:str):
                         print(image_files)
                         if "img_index=" in link:
                             try:
-                                print(link.find("img_index=")+1)
+                                print(int(link[link.find("img_index=")+10]))
                                 await interaction.edit_original_response(content=f"Sent by <@{interaction.user.id}>:",attachments=[discord.File(sorted(image_files)[int(link[link.find("img_index=")+10])])])
                             except Exception as e:
                                 traceback.print_exc()
@@ -724,7 +724,7 @@ async def command(interaction: discord.Interaction):
         await interaction.response.send_message("You are not in vc", ephemeral=True)
 
 
-def generatetts(ttstype, lang, reference_id, *, message: str):
+def generatetts(ttstype, lang, reference_id, *, message: str,ctx: Context):
     
     if ttstype == "gtts":
         ttsmsg = gTTS(message, lang=lang, slow=False)
@@ -733,7 +733,12 @@ def generatetts(ttstype, lang, reference_id, *, message: str):
         stream.seek(0)
         return discord.FFmpegPCMAudio(stream,pipe=True)
     elif ttstype == "fishtts":
-        audio = fishttsclient.tts.stream(text=message, model="s2.1-pro-free", reference_id=reference_id)
+        try:
+            audio = fishttsclient.tts.stream(text=message, model="s2.1-pro-free", reference_id=reference_id)
+        except APIError:
+            ctx.message.reply(f"Cant send tts message probably because of your modelid. \n modelid: {reference_id}")
+        except Exception as e:
+            print(f"Unknown error (ping tamim)\nError: \n{e}\n Traceback:\n {traceback.print_exc()}")
         stream = BytesIO(audio.collect())
         stream.seek(0)
         return discord.FFmpegPCMAudio(stream, pipe=True)
@@ -813,7 +818,7 @@ async def tts(ctx: Context, *, msg, ttsqueue=ttsqueue):
                 last_user_talked = ttsrequest[0]
 
 
-                ttsaudio = await asyncio.to_thread(generatetts,ttstype="gtts",lang=user_language,reference_id=None,message=ttsrequest[1])
+                ttsaudio = await asyncio.to_thread(generatetts,ttstype="gtts",lang=user_language,reference_id=None,message=ttsrequest[1],ctx=ctx)
 
                 if ctx.author.voice.channel == vc.channel:
                     try:
@@ -843,7 +848,7 @@ async def tts(ctx: Context, *, msg, ttsqueue=ttsqueue):
                                     MODELID: {modelid[0]}
                                 """)
 
-                    audio = await asyncio.to_thread(generatetts,ttstype="fishtts",lang=None,reference_id=modelid[0],message=ttsrequest[1])
+                    audio = await asyncio.to_thread(generatetts,ttstype="fishtts",lang=None,reference_id=modelid[0],message=ttsrequest[1],ctx=ctx)
                     try:
                         vc.play(audio)
                     except ClientException:
