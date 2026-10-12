@@ -14,7 +14,7 @@ import uuid
 from http.cookiejar import MozillaCookieJar
 from io import BytesIO
 from typing import Literal
-
+import demoji
 import aiohttp
 import discord
 import fish_audio_sdk
@@ -734,7 +734,19 @@ def generatetts(ttstype, lang, reference_id, *, message: str,ctx: Context):
         return discord.FFmpegPCMAudio(stream,pipe=True)
     elif ttstype == "fishtts":
         try:
-            audio = fishttsclient.tts.stream(text=message, model="s2.1-pro-free", reference_id=reference_id)
+            formatted_message = ""
+            for word in message.split(" "):
+                if word.startswith("https://"):
+                    word = ". Link."
+                if len(demoji.findall(word)) != 0:
+                    word = demoji.replace_with_desc(word).replace(":", "")+ " emoji "
+                print(word)
+                formatted_message+=word+" "
+            if len(ctx.message.attachments) == 1:
+                formatted_message += " With an attachment."
+            elif len(ctx.message.attachments) > 1:
+                formatted_message += " With attachments"
+            audio = fishttsclient.tts.stream(text=formatted_message, model="s2.1-pro-free", reference_id=reference_id)
             stream = BytesIO(audio.collect())
             stream.seek(0)
             return discord.FFmpegPCMAudio(stream, pipe=True)
