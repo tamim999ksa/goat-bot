@@ -390,7 +390,7 @@ async def on_message(msg: discord.Message):
     if msg.author.id != bot.user.id or not msg.author.bot or msg.author.id == 974297735559806986:
         if bot.user in msg.mentions and msg.content == f"<@{bot.user.id}>":
             await msg.channel.send("https://cdn.discordapp.com/attachments/1487906189655277570/1531896773013143663/e946d224-d9e2-4b7c-b2e0-0b5dc44648e61.gif?ex=6a6ae18b&is=6a69900b&hm=e177666dc4a936b8afc410a47982f1c57ed64185c569bffc64b1c935127d9c1b&")
-        if msg.content.startswith("https://www.tiktok") or msg.content.startswith("https://www.youtube.com/shorts"):
+        if msg.content.startswith("https://www.tiktok") or msg.content.startswith("https://www.youtube.com/shorts") or msg.content.startswith("https://www.instagram"):
             if msg.content.startswith("https://"):
                 try:
                     vn = uuid.uuid4()
@@ -428,35 +428,35 @@ async def on_message(msg: discord.Message):
                         os.remove(fr"{os.path.abspath(os.path.curdir)}/{vn}.jpg")
                     except Exception as e:
                         await msg.channel.send(f"<@{msg.author.id}> An error occurred while trying to download video/image.\n Error: {e}")
-    if msg.content.startswith("https://www.instagram"):
-        vn = uuid.uuid4()
-        post_id = msg.content.split("/")[4]
-        post = Post.from_shortcode(instaclient.context, shortcode=post_id)
-        dl_req = instaclient.download_post(target=str(vn), post=post)
-        if dl_req:
-            if post.is_video:
-                await msg.channel.send(f"Sent by <@{msg.author.id}>:",
-                                       file=discord.File(os.path.abspath(os.path.curdir + fr"/{vn}/{vn}.mp4")))
-            else:
-                image_files=glob.glob(os.path.abspath(os.path.curdir+fr"/{vn}/*.webp"),recursive=True) + \
-                            glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.jpg"),recursive=True) + \
-                            glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.png"),recursive=True) + \
-                            glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.mp4"), recursive=True) + \
-                            glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.webm"), recursive=True)
-                print(image_files)
-                if "img_index=" in msg.content:
-                    try:
-                        print(msg.content.find("img_index=")+1)
-                        await msg.channel.send(f"Sent by <@{msg.author.id}>:",file=discord.File(sorted(image_files)[int(msg.content[msg.content.find("img_index=")+10])-1]))
-                    except Exception as e:
-                        traceback.print_exc()
-                        print(e)
-                else:
-                    await msg.channel.send(f"Sent by <@{msg.author.id}>:",file=discord.File(image_files[0]))
-        else:
-            await msg.channel.send("Error downloading post.")
-        if os.path.exists(os.path.abspath(os.path.curdir+f"/{vn}")):
-            shutil.rmtree(os.path.abspath(os.path.curdir+f"/{vn}"))
+    #if msg.content.startswith("https://www.instagram"):
+    #    vn = uuid.uuid4()
+    #    post_id = msg.content.split("/")[4]
+    #    post = Post.from_shortcode(instaclient.context, shortcode=post_id)
+    #    dl_req = instaclient.download_post(target=str(vn), post=post)
+    #    if dl_req:
+    #        if post.is_video:
+    #            await msg.channel.send(f"Sent by <@{msg.author.id}>:",
+    #                                   file=discord.File(os.path.abspath(os.path.curdir + fr"/{vn}/{vn}.mp4")))
+    #        else:
+    #            image_files=glob.glob(os.path.abspath(os.path.curdir+fr"/{vn}/*.webp"),recursive=True) + \
+    #                        glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.jpg"),recursive=True) + \
+    #                        glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.png"),recursive=True) + \
+    #                        glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.mp4"), recursive=True) + \
+    #                        glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.webm"), recursive=True)
+    #            print(image_files)
+    #            if "img_index=" in msg.content:
+    #                try:
+    #                    print(msg.content.find("img_index=")+1)
+    #                    await msg.channel.send(f"Sent by <@{msg.author.id}>:",file=discord.File(sorted(image_files)[int(msg.content[msg.content.find("img_index=")+10])-1]))
+    #                except Exception as e:
+    #                    traceback.print_exc()
+    #                    print(e)
+    #            else:
+    #                await msg.channel.send(f"Sent by <@{msg.author.id}>:",file=discord.File(image_files[0]))
+    #    else:
+    #        await msg.channel.send("Error downloading post.")
+    #    if os.path.exists(os.path.abspath(os.path.curdir+f"/{vn}")):
+    #        shutil.rmtree(os.path.abspath(os.path.curdir+f"/{vn}"))
 
     if msg.content.startswith("tts"):
         try:
