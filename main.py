@@ -28,6 +28,7 @@ import yt_dlp
 from aiohttp.abc import AbstractCookieJar
 from dbutils.pooled_db import PooledDB
 from discord import app_commands, ClientException
+from discord.app_commands import guilds
 from discord.ext import commands
 from discord.ext.commands import Context
 from dotenv import load_dotenv
@@ -67,7 +68,7 @@ instaclient = instaloader.Instaloader(max_connection_attempts=1,filename_pattern
 instaclient.load_session_from_file(filename=os.path.abspath(os.path.curdir+"/insta_session"),username="familyfriendlydagoat")
 
 
-
+ttsqueue = {'guilds': {}}
 
 currentversion = botGithub.get_commits()[0].commit.sha
 
@@ -140,6 +141,15 @@ class PageView(discord.ui.View):
         embed = self.build_embed()
         await interaction.response.edit_message(embed=embed, view=self)
 
+
+@bot.event
+async def on_guild_join(guild: discord.Guild):
+    if guild.id not in ttsqueue['guilds']:
+        ttsqueue['guilds'].update({f'{guild.id}': collections.deque()})
+@bot.event
+async def on_guild_leave(guild: discord.Guild):
+    if guild.id in ttsqueue['guilds']:
+        ttsqueue['guilds'].pop(guild.id)
 
 @bot.tree.command(name="banuser")
 async def banuser(interaction: discord.Interaction,user:str):
@@ -217,6 +227,14 @@ def server_request(server_id: str = "26d0069e-84b7-4408-90fb-432652b9a90b", opty
 @bot.event
 async def on_ready():
     print("bot awake")
+    for guild in bot.guilds:
+        try:
+            print(guild.id)
+            ttsqueue['guilds'].update({f'{guild.id}': collections.deque()})
+        except Exception as e:
+            print(e)
+            traceback.print_exc()
+    print(ttsqueue)
     try:
         await bot.tree.sync()
         print("synced commands")
@@ -390,7 +408,7 @@ async def on_message(msg: discord.Message):
     if msg.author.id != bot.user.id or not msg.author.bot or msg.author.id == 974297735559806986:
         if bot.user in msg.mentions and msg.content == f"<@{bot.user.id}>":
             await msg.channel.send("https://cdn.discordapp.com/attachments/1487906189655277570/1531896773013143663/e946d224-d9e2-4b7c-b2e0-0b5dc44648e61.gif?ex=6a6ae18b&is=6a69900b&hm=e177666dc4a936b8afc410a47982f1c57ed64185c569bffc64b1c935127d9c1b&")
-        if msg.content.startswith("https://www.tiktok") or msg.content.startswith("https://www.youtube.com/shorts") or msg.content.startswith("https://www.instagram"):
+        if msg.content.startswith("https://www.tiktok") or msg.content.startswith("https://www.youtube.com/shorts"):
             if msg.content.startswith("https://"):
                 try:
                     vn = uuid.uuid4()
@@ -428,6 +446,40 @@ async def on_message(msg: discord.Message):
                         os.remove(fr"{os.path.abspath(os.path.curdir)}/{vn}.jpg")
                     except Exception as e:
                         await msg.channel.send(f"<@{msg.author.id}> An error occurred while trying to download video/image.\n Error: {e}")
+        if msg.content.startswith("https://www.instagram"):
+            print(msg.content)
+            vn = uuid.uuid4()
+            post_id = msg.content.split("/")[4]
+            post = Post.from_shortcode(instaclient.context, shortcode=post_id)
+            dl_req = instaclient.download_post(target=str(vn), post=post)
+            if dl_req:
+                if post.is_video:
+                    await msg.channel.send(f"Sent by <@{msg.author.id}>:", file=discord.File(os.path.abspath(os.path.curdir + fr"/{vn}/{vn}.mp4")))
+                else:
+                    image_files = glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.webp"),
+                                            recursive=True) + \
+                                  glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.jpg"),
+                                            recursive=True) + \
+                                  glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.png"),
+                                            recursive=True) + \
+                                  glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.mp4"),
+                                            recursive=True) + \
+                                  glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.webm"),
+                                            recursive=True)
+                    print(image_files)
+                    if "img_index=" in msg.content:
+                        try:
+                            print(int(msg.content[msg.content.find("img_index=") + 10]))
+                            await msg.channel.send(f"Sent by <@{msg.author.id}>:", file=discord.File(sorted(image_files)[int(msg.content[msg.content.find("img_index=") + 10])]))
+                        except Exception as e:
+                            traceback.print_exc()
+                            print(e)
+                    else:
+                        await msg.channel.send(content=f"Sent by <@{msg.author.id}>:",file=discord.File(image_files[0]))
+            else:
+                await msg.channel.send("Error downloading post.")
+            if os.path.exists(os.path.abspath(os.path.curdir + f"/{vn}")):
+                shutil.rmtree(os.path.abspath(os.path.curdir + f"/{vn}"))
     #if msg.content.startswith("https://www.instagram"):
     #    vn = uuid.uuid4()
     #    post_id = msg.content.split("/")[4]
@@ -756,11 +808,11 @@ def generatetts(ttstype, lang, reference_id, *, message: str,ctx: Context):
             print(f"Unknown error (ping tamim)\nError: \n{e}\n Traceback:\n {traceback.print_exc()}")
     return logging.error("Invalid Arguments")
 
-ttsqueue = collections.deque()
+
 last_user_talked = None
 @bot.command()
-async def tts(ctx: Context, *, msg, ttsqueue=ttsqueue):
-
+async def tts(ctx: Context, *, msg):
+    global ttsqueue
     global last_user_talked
     voice_client = bot.get_guild(ctx.guild.id).voice_client
     if not voice_client:
@@ -786,12 +838,12 @@ async def tts(ctx: Context, *, msg, ttsqueue=ttsqueue):
         ttscursor.execute("SELECT * FROM BANNED_USERS")
         if ctx.author.id in ttscursor.fetchall():
             return await ctx.send(f"Fuck you you are banned from using tts <@{ctx.author.id}>")
-        ttsqueue.append(f"{ctx.author.id},{msg}")
-        while len(ttsqueue) != 0:
+        ttsqueue['guilds'][f'{ctx.guild.id}'].append(f"{ctx.author.id},{msg}")
+        while len(ttsqueue['guilds'][f'{ctx.guild.id}']) != 0:
             while vc.is_playing():
                 await asyncio.sleep(0)
-            if len(ttsqueue) != 0:
-                ttsrequest = ttsqueue[0].split(",",1)
+            if len(ttsqueue['guilds'][f'{ctx.guild.id}']) != 0:
+                ttsrequest = ttsqueue['guilds'][f'{ctx.guild.id}'][0].split(",",1)
             else:
                 break
 
@@ -836,13 +888,13 @@ async def tts(ctx: Context, *, msg, ttsqueue=ttsqueue):
                     try:
                         vc.play(ttsaudio)
                     except ClientException:
-                        ttsqueue = collections.deque()
+                        ttsqueue['guilds'][f'{ctx.guild.id}'] = []
                         break
                 else:
                     print(ctx.author.voice.channel + " " + vc.channel)
 
                 try:
-                    ttsqueue.popleft()
+                    ttsqueue['guilds'][f'{ctx.guild.id}'].popleft()
                 except IndexError:
                     print("no more messages in queue")
             elif getmodel[0] == 'fishtts':
@@ -864,10 +916,10 @@ async def tts(ctx: Context, *, msg, ttsqueue=ttsqueue):
                     try:
                         vc.play(audio)
                     except ClientException:
-                        ttsqueue = collections.deque()
+                        ttsqueue['guilds'][f'{ctx.guild.id}'] = collections.deque()
                         break
                     try:
-                        ttsqueue.popleft()
+                        ttsqueue['guilds'][f'{ctx.guild.id}'].popleft()
                     except IndexError:
                         print("no more messages in queue")
                 except Exception as e:
