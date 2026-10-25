@@ -792,7 +792,7 @@ def generatetts(ttstype, lang, reference_id, *, message: str,ctx: Context):
                     word = ". Link."
                 if len(demoji.findall(word)) != 0:
                     word = demoji.replace_with_desc(word).replace(":", "")+ " emoji "
-                print(word)
+
                 formatted_message+=word+" "
             if len(ctx.message.attachments) == 1:
                 formatted_message += " With an attachment."
@@ -905,12 +905,12 @@ async def tts(ctx: Context, *, msg):
 
                     modelid = ttscursor.fetchone()
 
-                    print(f"""
-                                    RAWQUEUE: {ttsqueue}
-                                    TTSREQUEST: {ttsrequest}
-                                    MODELGOTTEN: {getmodel[0]}
-                                    MODELID: {modelid[0]}
-                                """)
+                #    print(f"""
+                #                    RAWQUEUE: {ttsqueue}
+                #                    TTSREQUEST: {ttsrequest}
+                #                    MODELGOTTEN: {getmodel[0]}
+                #                    MODELID: {modelid[0]}
+                #                """)
 
                     audio = await asyncio.to_thread(generatetts,ttstype="fishtts",lang=None,reference_id=modelid[0],message=ttsrequest[1],ctx=ctx)
                     try:
