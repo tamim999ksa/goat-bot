@@ -65,7 +65,7 @@ botGithub = githubInstance.get_repo("tamim999ksa/goat-bot")
 
 instaclient = instaloader.Instaloader(max_connection_attempts=1,filename_pattern="{target}",download_video_thumbnails=False)
 
-instaclient.load_session_from_file(filename=os.path.abspath(os.path.curdir+"/insta_session"),username="familyfriendlydagoat")
+#instaclient.load_session_from_file(filename=os.path.abspath(os.path.curdir+"/insta_session"),username="familyfriendlydagoat")
 
 
 ttsqueue = {'guilds': {}}
@@ -480,35 +480,6 @@ async def on_message(msg: discord.Message):
                 await msg.channel.send("Error downloading post.")
             if os.path.exists(os.path.abspath(os.path.curdir + f"/{vn}")):
                 shutil.rmtree(os.path.abspath(os.path.curdir + f"/{vn}"))
-    #if msg.content.startswith("https://www.instagram"):
-    #    vn = uuid.uuid4()
-    #    post_id = msg.content.split("/")[4]
-    #    post = Post.from_shortcode(instaclient.context, shortcode=post_id)
-    #    dl_req = instaclient.download_post(target=str(vn), post=post)
-    #    if dl_req:
-    #        if post.is_video:
-    #            await msg.channel.send(f"Sent by <@{msg.author.id}>:",
-    #                                   file=discord.File(os.path.abspath(os.path.curdir + fr"/{vn}/{vn}.mp4")))
-    #        else:
-    #            image_files=glob.glob(os.path.abspath(os.path.curdir+fr"/{vn}/*.webp"),recursive=True) + \
-    #                        glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.jpg"),recursive=True) + \
-    #                        glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.png"),recursive=True) + \
-    #                        glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.mp4"), recursive=True) + \
-    #                        glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.webm"), recursive=True)
-    #            print(image_files)
-    #            if "img_index=" in msg.content:
-    #                try:
-    #                    print(msg.content.find("img_index=")+1)
-    #                    await msg.channel.send(f"Sent by <@{msg.author.id}>:",file=discord.File(sorted(image_files)[int(msg.content[msg.content.find("img_index=")+10])-1]))
-    #                except Exception as e:
-    #                    traceback.print_exc()
-    #                    print(e)
-    #            else:
-    #                await msg.channel.send(f"Sent by <@{msg.author.id}>:",file=discord.File(image_files[0]))
-    #    else:
-    #        await msg.channel.send("Error downloading post.")
-    #    if os.path.exists(os.path.abspath(os.path.curdir+f"/{vn}")):
-    #        shutil.rmtree(os.path.abspath(os.path.curdir+f"/{vn}"))
 
     if msg.content.startswith("tts"):
         try:
