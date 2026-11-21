@@ -780,131 +780,97 @@ def generatetts(ttstype, lang, reference_id, *, message: str,ctx: Context):
     return logging.error("Invalid Arguments")
 
 
-last_user_talked = None
+guild_locks = {}
+
 @bot.command()
 async def tts(ctx: Context, *, msg):
     global ttsqueue
     global last_user_talked
-    voice_client = bot.get_guild(ctx.guild.id).voice_client
-    if not voice_client:
+
+    vc = bot.get_guild(ctx.guild.id).voice_client
+    if not vc:
         return await ctx.reply("Bot is currently not in voice chat. (use /join)")
-    try:
-        vc = bot.get_guild(ctx.guild.id).voice_client
-    except Exception as e:
-        traceback.print_exc()
-        print(e)
-  # if ctx.voice_client is None and ctx.author.id != 974297735559806986:
-   #     vc = await ctx.author.voice.channel.connect()
-   # elif ctx.author.id == 974297735559806986:
-   #     vc = bot.get_guild(923620715457048596).voice_client
-   # else:
-   #     vc = ctx.voice_client
 
-    ttsdb = None
-    ttscursor = None
-    done = True
+    ttsdb = dbpool.connection()
+    ttscursor = ttsdb.cursor()
     try:
-        ttsdb = dbpool.connection()
-        ttscursor = ttsdb.cursor()
-        ttscursor.execute("SELECT * FROM BANNED_USERS")
-        if ctx.author.id in ttscursor.fetchall():
+        ttscursor.execute("SELECT ID FROM BANNED_USERS WHERE ID = %s", (ctx.author.id,))
+        if ttscursor.fetchone():
             return await ctx.send(f"Fuck you you are banned from using tts <@{ctx.author.id}>")
-        ttsqueue['guilds'][f'{ctx.guild.id}'].append(f"{ctx.author.id},{msg}")
-        while len(ttsqueue['guilds'][f'{ctx.guild.id}']) != 0:
-            while vc.is_playing():
-                await asyncio.sleep(0)
-            if len(ttsqueue['guilds'][f'{ctx.guild.id}']) != 0:
-                ttsrequest = ttsqueue['guilds'][f'{ctx.guild.id}'][0].split(",",1)
-            else:
-                break
+    finally:
+        ttscursor.close()
+        ttsdb.close()
 
-            ttscursor.execute(f"""CREATE TABLE IF NOT EXISTS TTS_{ctx.guild.id}(
+    ttsqueue['guilds'][f'{ctx.guild.id}'].append((ctx.author.id, msg, ctx))
+
+    lock = guild_locks.setdefault(ctx.guild.id, asyncio.Lock())
+
+    if lock.locked():
+        return
+
+    async with lock:
+        ttsdb = None
+        ttscursor = None
+        try:
+            ttsdb = dbpool.connection()
+            ttscursor = ttsdb.cursor()
+
+            while len(ttsqueue['guilds'][f'{ctx.guild.id}']) != 0:
+                while vc.is_playing():
+                    await asyncio.sleep(0.05)
+
+                author_id, message_text, item_ctx = ttsqueue['guilds'][f'{ctx.guild.id}'].popleft()
+
+                ttscursor.execute(f"""CREATE TABLE IF NOT EXISTS TTS_{ctx.guild.id}(
                                         ID BIGINT PRIMARY KEY,
                                         LANGUAGE varchar(255) NOT NULL,
                                         MODELTYPE varchar(255) NOT NULL,
                                         MODELID varchar(255) NOT NULL
-                                        );""")
+                                    );""")
 
-            insert_query = f"""INSERT IGNORE INTO TTS_{ctx.guild.id}(ID, LANGUAGE,MODELTYPE,MODELID)
-                                   VALUES (%s, %s,%s,%s);"""
-            ttscursor.execute(insert_query, (ttsrequest[0], "en", "gtts", "7a5fad9a7eb3442ca187d6a469912921"))
-            ttsdb.commit()
+                insert_query = f"""INSERT IGNORE INTO TTS_{ctx.guild.id}(ID, LANGUAGE, MODELTYPE, MODELID)
+                                   VALUES (%s, %s, %s, %s);"""
+                ttscursor.execute(insert_query, (author_id, "en", "gtts", "7a5fad9a7eb3442ca187d6a469912921"))
+                ttsdb.commit()
 
-            check_type = f"SELECT MODELTYPE FROM TTS_{ctx.guild.id} WHERE ID=%s"
-            ttscursor.execute(check_type,(ttsrequest[0],))
-            getmodel = ttscursor.fetchone()
+                ttscursor.execute(f"SELECT MODELTYPE, LANGUAGE, MODELID FROM TTS_{ctx.guild.id} WHERE ID=%s", (author_id,))
+                model_type, user_language, model_id = ttscursor.fetchone()
 
+                last_user_talked = author_id
 
-            if getmodel[0] == 'gtts':
-                select_query = f"SELECT LANGUAGE FROM TTS_{ctx.guild.id} WHERE ID=%s"
-                ttscursor.execute(select_query, (ttsrequest[0],))
-
-                getlang = ttscursor.fetchone()
-                if getlang is None:
-                    user_language = "en"
-                else:
-                    user_language = getlang[0]
-
-                #if last_user_talked == ttsrequest[0]:
-                #    ttsmsg = gTTS(text=ttsrequest[1], lang=user_language,slow=False)
-                #else:
-                #    ttsmsg = gTTS(text=f"{ctx.author.display_name} said: {ttsrequest[1]}", lang=user_language,slow=False)
-
-                last_user_talked = ttsrequest[0]
-
-
-                ttsaudio = await asyncio.to_thread(generatetts,ttstype="gtts",lang=user_language,reference_id=None,message=ttsrequest[1],ctx=ctx)
-
-                if ctx.author.voice.channel == vc.channel:
-                    try:
+                if model_type == 'gtts':
+                    ttsaudio = await asyncio.to_thread(
+                        generatetts,
+                        ttstype="gtts",
+                        lang=user_language,
+                        reference_id=None,
+                        message=message_text,
+                        ctx=item_ctx
+                    )
+                    if item_ctx.author.voice and item_ctx.author.voice.channel == vc.channel:
                         vc.play(ttsaudio)
-                    except ClientException:
-                        ttsqueue['guilds'][f'{ctx.guild.id}'] = []
-                        break
-                else:
-                    print(ctx.author.voice.channel + " " + vc.channel)
+                        await asyncio.sleep(0.1)
 
-                try:
-                    ttsqueue['guilds'][f'{ctx.guild.id}'].popleft()
-                except IndexError:
-                    print("no more messages in queue")
-            elif getmodel[0] == 'fishtts':
+                elif model_type == 'fishtts':
+                    audio = await asyncio.to_thread(
+                        generatetts,
+                        ttstype="fishtts",
+                        lang=None,
+                        reference_id=model_id,
+                        message=message_text,
+                        ctx=item_ctx
+                    )
+                    if audio:
+                        vc.play(audio, after=lambda e: print("done"))
+                        await asyncio.sleep(0.1)
 
-                try:
-                    idquery = f"SELECT MODELID FROM TTS_{ctx.guild.id} WHERE ID=%s"
-                    ttscursor.execute(idquery,(ttsrequest[0],))
-
-                    modelid = ttscursor.fetchone()
-
-                #    print(f"""
-                #                    RAWQUEUE: {ttsqueue}
-                #                    TTSREQUEST: {ttsrequest}
-                #                    MODELGOTTEN: {getmodel[0]}
-                #                    MODELID: {modelid[0]}
-                #                """)
-
-                    audio = await asyncio.to_thread(generatetts,ttstype="fishtts",lang=None,reference_id=modelid[0],message=ttsrequest[1],ctx=ctx)
-                    try:
-                        vc.play(audio)
-                    except ClientException:
-                        ttsqueue['guilds'][f'{ctx.guild.id}'] = collections.deque()
-                        break
-                    try:
-                        ttsqueue['guilds'][f'{ctx.guild.id}'].popleft()
-                    except IndexError:
-                        print("no more messages in queue")
-                except Exception as e:
-                    traceback.print_exc()
-                    print(e)
-
-
-    except Exception as e:
-        traceback.print_exc()
-    finally:
-        if ttscursor:
-            ttscursor.close()
-        if ttsdb:
-            ttsdb.close()
+        except Exception as e:
+            traceback.print_exc()
+        finally:
+            if ttscursor:
+                ttscursor.close()
+            if ttsdb:
+                ttsdb.close()
 
 
 
