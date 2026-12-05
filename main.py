@@ -769,7 +769,7 @@ def generatetts(ttstype, lang, reference_id, *, message: str,ctx: Context):
                 formatted_message += " With an attachment."
             elif len(ctx.message.attachments) > 1:
                 formatted_message += " With attachments"
-            audio = fishttsclient.tts.stream(text=formatted_message, model="s2.1-pro-free", reference_id=reference_id)
+            audio = fishttsclient.tts.stream(text=formatted_message, model="s3-pro-free", reference_id=reference_id)
             stream = BytesIO(audio.collect())
             stream.seek(0)
             return discord.FFmpegPCMAudio(stream, pipe=True)
