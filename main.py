@@ -796,7 +796,7 @@ async def tts(ctx: Context, *, msg):
     try:
         ttscursor.execute("SELECT ID FROM BANNED_USERS WHERE ID = %s", (ctx.author.id,))
         if ttscursor.fetchone():
-            return await ctx.send(f"Fuck you you are banned from using tts <@{ctx.author.id}>")
+            return await ctx.send(f"you are banned from using tts <@{ctx.author.id}>")
     finally:
         ttscursor.close()
         ttsdb.close()
