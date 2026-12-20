@@ -79,7 +79,7 @@ dbpool = PooledDB(
     host=os.getenv("db_host"),
     password=os.getenv("db_pass"),
     user=os.getenv('db_user'),
-    port=18940,
+    port=4000,
     database="defaultdb",
     autocommit=True
 )
