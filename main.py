@@ -88,8 +88,8 @@ dbpool = PooledDB(
     host=os.getenv("db_host"),
     password=os.getenv("db_pass"),
     user=os.getenv('db_user'),
-    port=4000,
-    database="defaultdb",
+    port=3306,
+    database="s2_ebk",
     autocommit=True
 )
 #print(list)
@@ -100,7 +100,8 @@ dbpool = PooledDB(
  #   def __init__(self,userid):
  #       def fetch_ModelID():
 
-
+def natural_key(filename):
+    return [int(text) if text.isdigit() else text.lower() for text in re.split(r'(\d+)', filename)]
 
 class ChangePageButton(discord.ui.Button):
     def __init__(self, label: str, action_type: str):
@@ -492,7 +493,7 @@ async def on_message(msg: discord.Message):
                         if "img_index=" in msg.content:
                             try:
                                 print(int(msg.content[msg.content.find("img_index=") + 10]))
-                                await msg.channel.send(f"Sent by <@{msg.author.id}>:", file=discord.File(sorted(image_files)[int(msg.content[msg.content.find("img_index=") + 10]) -1]))
+                                await msg.channel.send(f"Sent by <@{msg.author.id}>:", file=discord.File(sorted(image_files,key=natural_key)[int(msg.content[msg.content.find("img_index=") + 10]) -1]))
                             except Exception as e:
                                 traceback.print_exc()
                                 print(e)
