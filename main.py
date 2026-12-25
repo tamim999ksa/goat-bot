@@ -88,7 +88,7 @@ dbpool = PooledDB(
     host=os.getenv("db_host"),
     password=os.getenv("db_pass"),
     user=os.getenv('db_user'),
-    port=18940,
+    port=4000,
     database="defaultdb",
     autocommit=True
 )
@@ -821,7 +821,7 @@ async def tts(ctx: Context, *, msg):
     try:
         ttscursor.execute("SELECT ID FROM BANNED_USERS WHERE ID = %s", (ctx.author.id,))
         if ttscursor.fetchone():
-            return await ctx.send(f"Fuck you you are banned from using tts <@{ctx.author.id}>")
+            return await ctx.send(f"you are banned from using tts <@{ctx.author.id}>")
     finally:
         ttscursor.close()
         ttsdb.close()
