@@ -20,7 +20,7 @@ from typing import Literal
 import demoji
 import aiohttp
 import discord
-import fish_audio_sdk
+import fishaudio
 import fishaudio.core
 import gallery_dl
 import github
@@ -799,7 +799,8 @@ def generatetts(ttstype, lang, reference_id, *, message: str,ctx: Context):
             stream = BytesIO(audio.collect())
             stream.seek(0)
             return discord.FFmpegPCMAudio(stream, pipe=True)
-        except APIError:
+        except APIError as e:
+            print(e)
             ctx.message.reply(f"Cant send tts message probably because of your modelid. \n modelid: {reference_id}")
         except Exception as e:
             print(f"Unknown error (ping tamim)\nError: \n{e}\n Traceback:\n {traceback.print_exc()}")
