@@ -42,7 +42,7 @@ from fishaudio.types import Voice
 from gtts import gTTS
 import instaloader
 from instaloader import Post, RateController
-
+from instaloader.exceptions import AbortDownloadException, ConnectionException
 #from fishaudio.utils import save
 
 
@@ -72,7 +72,7 @@ botGithub = githubInstance.get_repo("tamim999ksa/goat-bot")
 
 
 
-instaclient = instaloader.Instaloader(max_connection_attempts=1,filename_pattern="{target}",download_video_thumbnails=False)
+instaclient = instaloader.Instaloader(max_connection_attempts=1,filename_pattern="{target}",download_video_thumbnails=False,fatal_status_codes=[301, 302, 429])
 
 instaclient.load_session_from_file(filename=os.path.abspath(os.path.curdir+"/insta_session"),username="familyfriendlydagoat")
 
@@ -247,12 +247,12 @@ async def on_ready():
     print("bot awake")
     for guild in bot.guilds:
         try:
-            print(guild.id)
+
             ttsqueue['guilds'].update({f'{guild.id}': collections.deque()})
         except Exception as e:
             print(e)
             traceback.print_exc()
-    print(ttsqueue)
+
     try:
         await bot.tree.sync()
         print("synced commands")
@@ -293,7 +293,7 @@ async def serverstatus(interaction: discord.Interaction):
 @bot.event
 async def on_voice_state_update(member:discord.Member, before:discord.VoiceState, after:discord.VoiceState):
     if len(before.channel.members) == 1:
-        print("no members left")
+
         await bot.get_guild(member.guild.id).voice_client.disconnect(force=True)
 
 
@@ -390,36 +390,38 @@ async def download(interaction: discord.Interaction,link:str):
                     except Exception as e:
                         await interaction.message.channel.send(f"<@{interaction.message.author.id}> An error occurred while trying to download video/image.\n Error: {e}")
             if link.startswith("https://www.instagram"):
-                print(link)
-                vn = uuid.uuid4()
-                post_id = link.split("/")[4]
-                post = Post.from_shortcode(instaclient.context, shortcode=post_id)
-                dl_req = instaclient.download_post(target=str(vn), post=post)
-                if dl_req:
-                    if post.is_video:
-                        await interaction.edit_original_response(content=f"Sent by <@{interaction.user.id}>:",
-                                               attachments=[discord.File(os.path.abspath(os.path.curdir + fr"/{vn}/{vn}.mp4"))])
-                    else:
-                        image_files=glob.glob(os.path.abspath(os.path.curdir+fr"/{vn}/*.webp"),recursive=True) + \
-                                    glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.jpg"),recursive=True) + \
-                                    glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.png"),recursive=True) + \
-                                    glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.mp4"), recursive=True) + \
-                                    glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.webm"), recursive=True)
-                        print(image_files)
-                        if "img_index=" in link:
-                            try:
-                                print(int(link[link.find("img_index=")+10]))
-                                await interaction.edit_original_response(content=f"Sent by <@{interaction.user.id}>:",attachments=[discord.File(sorted(image_files)[int(link[(link.find("img_index=")+10)-1])])])
-                            except Exception as e:
-                                traceback.print_exc()
-                                print(e)
-                        else:
-                            await interaction.edit_original_response(content=f"Sent by <@{interaction.user.id}>:",attachments=[discord.File(image_files[0])])
-                else:
-                    await interaction.message.channel.send("Error downloading post.")
-                if os.path.exists(os.path.abspath(os.path.curdir+f"/{vn}")):
-                    shutil.rmtree(os.path.abspath(os.path.curdir+f"/{vn}"))
+                try:
 
+                    vn = uuid.uuid4()
+                    post_id = link.split("/")[4]
+                    post = Post.from_shortcode(instaclient.context, shortcode=post_id)
+                    dl_req = instaclient.download_post(target=str(vn), post=post)
+                    if dl_req:
+                        if post.is_video:
+                            await interaction.edit_original_response(content=f"Sent by <@{interaction.user.id}>:",
+                                                   attachments=[discord.File(os.path.abspath(os.path.curdir + fr"/{vn}/{vn}.mp4"))])
+                        else:
+                            image_files=glob.glob(os.path.abspath(os.path.curdir+fr"/{vn}/*.webp"),recursive=True) + \
+                                        glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.jpg"),recursive=True) + \
+                                        glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.png"),recursive=True) + \
+                                        glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.mp4"), recursive=True) + \
+                                        glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.webm"), recursive=True)
+
+                            if "img_index=" in link:
+                                try:
+
+                                    await interaction.edit_original_response(content=f"Sent by <@{interaction.user.id}>:",attachments=[discord.File(sorted(image_files)[int(link[(link.find("img_index=")+10)-1])])])
+                                except Exception as e:
+                                    traceback.print_exc()
+                                    print(e)
+                            else:
+                                await interaction.edit_original_response(content=f"Sent by <@{interaction.user.id}>:",attachments=[discord.File(image_files[0])])
+                    else:
+                        await interaction.message.channel.send("Error downloading post.")
+                    if os.path.exists(os.path.abspath(os.path.curdir+f"/{vn}")):
+                        shutil.rmtree(os.path.abspath(os.path.curdir+f"/{vn}"))
+                except (AbortDownloadException, ConnectionException) as e:
+                    interaction.response.send_message("Failed to download video/image because instagram doesnt want to.")
 
 
 
@@ -470,7 +472,7 @@ async def on_message(msg: discord.Message):
                         await msg.channel.send(f"<@{msg.author.id}> An error occurred while trying to download video/image.\n Error: {e}")
         if msg.content.startswith("https://www.instagram"):
             try:
-                print(msg.content)
+
                 vn = uuid.uuid4()
                 post_id = msg.content.split("/")[4]
                 post = Post.from_shortcode(instaclient.context, shortcode=post_id)
@@ -489,10 +491,9 @@ async def on_message(msg: discord.Message):
                                                 recursive=True) + \
                                       glob.glob(os.path.abspath(os.path.curdir + fr"/{vn}/*.webm"),
                                                 recursive=True)
-                        print(image_files)
+
                         if "img_index=" in msg.content:
                             try:
-                                print(int(msg.content[msg.content.find("img_index=") + 10]))
                                 await msg.channel.send(f"Sent by <@{msg.author.id}>:", file=discord.File(sorted(image_files,key=natural_key)[int(msg.content[msg.content.find("img_index=") + 10]) -1]))
                             except Exception as e:
                                 traceback.print_exc()
@@ -503,9 +504,8 @@ async def on_message(msg: discord.Message):
                     await msg.channel.send("Error downloading post.")
                 if os.path.exists(os.path.abspath(os.path.curdir + f"/{vn}")):
                     shutil.rmtree(os.path.abspath(os.path.curdir + f"/{vn}"))
-            except Exception as e:
-                traceback.print_exc()
-                print(e)
+            except (AbortDownloadException, ConnectionException) as e:
+                await msg.channel.send("Failed to download video/image because instagram doesnt want to.")
 
     if msg.content.startswith("tts"):
         try:
@@ -773,7 +773,7 @@ async def command(interaction: discord.Interaction):
         await interaction.response.send_message("You are not in vc", ephemeral=True)
 
 
-def generatetts(ttstype, lang, reference_id, *, message: str,ctx: Context):
+def generatetts(ttstype, lang, reference_id, *, message: str, ctx: Context):
     
     if ttstype == "gtts":
         ttsmsg = gTTS(message, lang=lang, slow=False)
@@ -801,7 +801,7 @@ def generatetts(ttstype, lang, reference_id, *, message: str,ctx: Context):
             return discord.FFmpegPCMAudio(stream, pipe=True)
         except APIError as e:
             print(e)
-            ctx.message.reply(f"Cant send tts message probably because of your modelid. \n modelid: {reference_id}")
+            print(f"{ctx.author.display_name}'s modelid ({reference_id} in server {ctx.guild.name}) is broken. Please change it." )
         except Exception as e:
             print(f"Unknown error (ping tamim)\nError: \n{e}\n Traceback:\n {traceback.print_exc()}")
     return logging.error("Invalid Arguments")
@@ -888,7 +888,7 @@ async def tts(ctx: Context, *, msg):
                         ctx=item_ctx
                     )
                     if audio:
-                        vc.play(audio, after=lambda e: print("done"))
+                        vc.play(audio)
                         await asyncio.sleep(0.1)
 
         except Exception as e:
@@ -916,7 +916,7 @@ async def avif(interaction: discord.Interaction, video:discord.Attachment=None, 
             await interaction.response.send_message("Wait for conversion")
             vn = uuid.uuid4()
             file = await video.save(fp=str(vn)+"."+video.filename.split(".",1)[1])
-            print(str(vn)+"."+video.filename.split(".",1)[1])
+
             ffmpeg_cmd = [
                 'ffmpeg',
                 '-y',
@@ -983,7 +983,7 @@ async def avif(interaction: discord.Interaction, video:discord.Attachment=None, 
             ]
 
             prc = subprocess.run(ffmpeg_cmd, capture_output=True, text=True, check=True)
-            print(prc.returncode)
+
             if prc.returncode == 0:
                 converted = discord.File(os.path.abspath(os.path.curdir) + '/' + str(vn) + ".avif")
                 await interaction.edit_original_response(content=None, attachments=[converted])
