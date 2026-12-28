@@ -1,5 +1,4 @@
 import asyncio.subprocess
-import collections
 import datetime
 import glob
 import http.cookiejar
@@ -17,11 +16,8 @@ from http.cookiejar import MozillaCookieJar
 from io import BytesIO
 from pathlib import Path
 from typing import Literal
-import demoji
 import aiohttp
 import discord
-import fishaudio
-import fishaudio.core
 import gallery_dl
 import github
 import gtts
@@ -35,22 +31,19 @@ from discord.app_commands import guilds
 from discord.ext import commands
 from discord.ext.commands import Context
 from dotenv import load_dotenv
-from fish_audio_sdk import TTSRequest
-from fishaudio import FishAudio, APIError
-import fishaudio
+from fishaudio import AsyncFishAudio
+from tts_stream import TTSPlayer
 from fishaudio.types import Voice
-from gtts import gTTS
 import instaloader
 from instaloader import Post, RateController
 from instaloader.exceptions import AbortDownloadException, ConnectionException
-#from fishaudio.utils import save
 
 
 
 
 load_dotenv()
 
-fishttsclient = FishAudio(api_key=os.getenv("fish_key"))
+fishttsclient = AsyncFishAudio(api_key=os.getenv("fish_key"), timeout=45.0)
 
 
 timeout = 10
@@ -74,10 +67,8 @@ botGithub = githubInstance.get_repo("tamim999ksa/goat-bot")
 
 instaclient = instaloader.Instaloader(max_connection_attempts=1,filename_pattern="{target}",download_video_thumbnails=False,fatal_status_codes=[301, 302, 429])
 
-instaclient.load_session_from_file(filename=os.path.abspath(os.path.curdir+"/insta_session"),username="familyfriendlydagoat")
+#instaclient.load_session_from_file(filename=os.path.abspath(os.path.curdir+"/insta_session"),username="familyfriendlydagoat")
 
-
-ttsqueue = {'guilds': {}}
 
 currentversion = botGithub.get_commits()[0].commit.sha
 
@@ -92,6 +83,7 @@ dbpool = PooledDB(
     database="s2_ebk",
     autocommit=True
 )
+tts_player = TTSPlayer(fishttsclient, dbpool)
 #print(list)
 
 
@@ -160,15 +152,6 @@ class PageView(discord.ui.View):
         await interaction.response.edit_message(embed=embed, view=self)
 
 
-@bot.event
-async def on_guild_join(guild: discord.Guild):
-    if guild.id not in ttsqueue['guilds']:
-        ttsqueue['guilds'].update({f'{guild.id}': collections.deque()})
-@bot.event
-async def on_guild_leave(guild: discord.Guild):
-    if guild.id in ttsqueue['guilds']:
-        ttsqueue['guilds'].pop(guild.id)
-
 @bot.tree.command(name="banuser")
 async def banuser(interaction: discord.Interaction,user:str):
     if interaction.user.id != 756504591725756537:
@@ -213,24 +196,20 @@ async def unbanuser(interaction: discord.Interaction,user:str):
 @bot.tree.command(name="searchmodel")
 async def searchmodel(interaction: discord.Interaction, search: str):
     try:
-        mlist = fishttsclient.voices.list(title=search, page_size=10).items
-
-        modellist = list(mlist)
-
+        await interaction.response.defer(ephemeral=True)
+        page = await fishttsclient.voices.list(title=search, page_size=10)
+        modellist = list(page.items)
         if not modellist:
-            await interaction.response.send_message("No models found matching that search.", ephemeral=True)
+            await interaction.edit_original_response(content="No models found matching that search.")
             return
 
         view = PageView(modellist)
-
-        embed = view.build_embed()
-
-        await interaction.response.send_message(embed=embed, ephemeral=True, view=view)
-
-    except Exception as e:
-        traceback.print_exc()
-        print(e)
-        if not interaction.response.is_done():
+        await interaction.edit_original_response(embed=view.build_embed(), view=view)
+    except Exception:
+        logging.exception("Fish voice search failed")
+        if interaction.response.is_done():
+            await interaction.edit_original_response(content="An error occurred while fetching models.")
+        else:
             await interaction.response.send_message("An error occurred while fetching models.", ephemeral=True)
 
 
@@ -245,14 +224,6 @@ def server_request(server_id: str = "26d0069e-84b7-4408-90fb-432652b9a90b", opty
 @bot.event
 async def on_ready():
     print("bot awake")
-    for guild in bot.guilds:
-        try:
-
-            ttsqueue['guilds'].update({f'{guild.id}': collections.deque()})
-        except Exception as e:
-            print(e)
-            traceback.print_exc()
-
     try:
         await bot.tree.sync()
         print("synced commands")
@@ -292,9 +263,13 @@ async def serverstatus(interaction: discord.Interaction):
 
 @bot.event
 async def on_voice_state_update(member:discord.Member, before:discord.VoiceState, after:discord.VoiceState):
-    if len(before.channel.members) == 1:
-
-        await bot.get_guild(member.guild.id).voice_client.disconnect(force=True)
+    vc = member.guild.voice_client
+    if member == member.guild.me and before.channel and before.channel != after.channel:
+        tts_player.stop(member.guild.id)
+    if (vc and before.channel and vc.channel == before.channel
+            and before.channel.members == [member.guild.me]):
+        tts_player.stop(member.guild.id)
+        await vc.disconnect(force=True)
 
 
 @bot.tree.command(name="currentid")
@@ -755,14 +730,10 @@ async def ttsmodel(interaction: discord.Interaction, model: str):
 
 @bot.command()
 async def forcestop(ctx):
-    voice_channel = ctx.author.voice.channel
+    if ctx.author.voice and ctx.voice_client:
+        tts_player.stop(ctx.guild.id)
+        ctx.voice_client.stop()
 
-    if ctx.voice_client is None:
-        return
-    else:
-        vc = ctx.voice_client
-
-    vc.stop()
 
 @bot.tree.command(name="join", description="Makes the bot join the voice chat.")
 async def command(interaction: discord.Interaction):
@@ -773,133 +744,10 @@ async def command(interaction: discord.Interaction):
         await interaction.response.send_message("You are not in vc", ephemeral=True)
 
 
-def generatetts(ttstype, lang, reference_id, *, message: str, ctx: Context):
-    
-    if ttstype == "gtts":
-        ttsmsg = gTTS(message, lang=lang, slow=False)
-        stream = BytesIO()
-        ttsmsg.write_to_fp(stream)
-        stream.seek(0)
-        return discord.FFmpegPCMAudio(stream,pipe=True)
-    elif ttstype == "fishtts":
-        try:
-            formatted_message = ""
-            for word in message.split(" "):
-                if word.startswith("https://"):
-                    word = ". Link."
-                if len(demoji.findall(word)) != 0:
-                    word = demoji.replace_with_desc(word).replace(":", "")+ " emoji "
-
-                formatted_message+=word+" "
-            if len(ctx.message.attachments) == 1:
-                formatted_message += " With an attachment."
-            elif len(ctx.message.attachments) > 1:
-                formatted_message += " With attachments"
-            audio = fishttsclient.tts.stream(text=formatted_message, model="s3-pro-free", reference_id=reference_id)
-            stream = BytesIO(audio.collect())
-            stream.seek(0)
-            return discord.FFmpegPCMAudio(stream, pipe=True)
-        except APIError as e:
-            print(e)
-            print(f"{ctx.author.display_name}'s modelid ({reference_id} in server {ctx.guild.name}) is broken. Please change it." )
-        except Exception as e:
-            print(f"Unknown error (ping tamim)\nError: \n{e}\n Traceback:\n {traceback.print_exc()}")
-    return logging.error("Invalid Arguments")
-
-
-guild_locks = {}
-
 @bot.command()
-async def tts(ctx: Context, *, msg):
-    global ttsqueue
-    global last_user_talked
-
-    vc = bot.get_guild(ctx.guild.id).voice_client
-    if not vc:
-        return await ctx.reply("Bot is currently not in voice chat. (use /join)")
-
-    ttsdb = dbpool.connection()
-    ttscursor = ttsdb.cursor()
-    try:
-        ttscursor.execute("SELECT ID FROM BANNED_USERS WHERE ID = %s", (ctx.author.id,))
-        if ttscursor.fetchone():
-            return await ctx.send(f"you are banned from using tts <@{ctx.author.id}>")
-    finally:
-        ttscursor.close()
-        ttsdb.close()
-
-    ttsqueue['guilds'][f'{ctx.guild.id}'].append((ctx.author.id, msg, ctx))
-
-    lock = guild_locks.setdefault(ctx.guild.id, asyncio.Lock())
-
-    if lock.locked():
-        return
-
-    async with lock:
-        ttsdb = None
-        ttscursor = None
-        try:
-            ttsdb = dbpool.connection()
-            ttscursor = ttsdb.cursor()
-
-            while len(ttsqueue['guilds'][f'{ctx.guild.id}']) != 0:
-                while vc.is_playing():
-                    await asyncio.sleep(0.05)
-
-                author_id, message_text, item_ctx = ttsqueue['guilds'][f'{ctx.guild.id}'].popleft()
-
-                ttscursor.execute(f"""CREATE TABLE IF NOT EXISTS TTS_{ctx.guild.id}(
-                                        ID BIGINT PRIMARY KEY,
-                                        LANGUAGE varchar(255) NOT NULL,
-                                        MODELTYPE varchar(255) NOT NULL,
-                                        MODELID varchar(255) NOT NULL
-                                    );""")
-
-                insert_query = f"""INSERT IGNORE INTO TTS_{ctx.guild.id}(ID, LANGUAGE, MODELTYPE, MODELID)
-                                   VALUES (%s, %s, %s, %s);"""
-                ttscursor.execute(insert_query, (author_id, "en", "gtts", "7a5fad9a7eb3442ca187d6a469912921"))
-                ttsdb.commit()
-
-                ttscursor.execute(f"SELECT MODELTYPE, LANGUAGE, MODELID FROM TTS_{ctx.guild.id} WHERE ID=%s", (author_id,))
-                model_type, user_language, model_id = ttscursor.fetchone()
-
-                last_user_talked = author_id
-
-                if model_type == 'gtts':
-                    ttsaudio = await asyncio.to_thread(
-                        generatetts,
-                        ttstype="gtts",
-                        lang=user_language,
-                        reference_id=None,
-                        message=message_text,
-                        ctx=item_ctx
-                    )
-                    if item_ctx.author.voice and item_ctx.author.voice.channel == vc.channel:
-                        vc.play(ttsaudio)
-                        await asyncio.sleep(0.1)
-
-                elif model_type == 'fishtts':
-                    audio = await asyncio.to_thread(
-                        generatetts,
-                        ttstype="fishtts",
-                        lang=None,
-                        reference_id=model_id,
-                        message=message_text,
-                        ctx=item_ctx
-                    )
-                    if audio:
-                        vc.play(audio)
-                        await asyncio.sleep(0.1)
-
-        except Exception as e:
-            traceback.print_exc()
-        finally:
-            if ttscursor:
-                ttscursor.close()
-            if ttsdb:
-                ttsdb.close()
-
-
+@commands.guild_only()
+async def tts(ctx: Context, *, msg: str):
+    await tts_player.speak(ctx, msg)
 
 
 @bot.tree.command(name="avif",description="Converts video or video link to convert into avif (same as gif but smaller size)")
@@ -1004,10 +852,9 @@ async def avif(interaction: discord.Interaction, video:discord.Attachment=None, 
 
 
 async def run():
-    try:
+    async with fishttsclient, bot:
         await bot.start(os.getenv("secret_key"))
-    except KeyboardInterrupt:
-        await bot.close()
+
 
 async def main():
     await asyncio.gather(run(),checkForUpdate())
