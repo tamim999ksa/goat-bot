@@ -14,6 +14,7 @@ from gtts import gTTS
 log = logging.getLogger(__name__)
 FRAME_BYTES = 3840  # 20 ms of 48 kHz stereo signed 16-bit PCM
 SILENCE = bytes(FRAME_BYTES)
+
 START_FRAMES = 3
 DEFAULT_VOICE = "7a5fad9a7eb3442ca187d6a469912921"
 
@@ -55,11 +56,11 @@ def _fish_text(text: str, attachments: int) -> str:
     return " ".join(words)
 
 
-async def _audio(client: AsyncFishAudio, settings, text: str, attachments: int):
+async def _audio(client: AsyncFishAudio, settings, text: str, attachments: int,fish_model="s3-pro-free"):
     model, language, voice_id = settings
     if model == "fishtts":
         async with await client.tts.stream(
-            text=_fish_text(text, attachments), model="s3-pro",
+            text=_fish_text(text, attachments), model=fish_model,
             reference_id=voice_id, format="mp3", latency="balanced",
         ) as stream:
             async for chunk in stream:
@@ -185,7 +186,7 @@ class TTSPlayer:
         if finished is not None and not finished.done():
             finished.set_result(None)
 
-    async def speak(self, ctx: Context, text: str):
+    async def speak(self, ctx: Context, text: str,current_model: str):
         vc = ctx.voice_client
         if not vc or not vc.is_connected():
             return await ctx.reply("Bot is currently not in voice chat. (use /join)")
@@ -217,7 +218,7 @@ class TTSPlayer:
                     await asyncio.sleep(0.1)
                 if finished.done() or not vc.is_connected() or not allowed():
                     return
-                chunks = _audio(self.client, settings, text, len(ctx.message.attachments))
+                chunks = _audio(self.client, settings, text, len(ctx.message.attachments),current_model)
                 await _play(vc, chunks, finished, allowed)
             except Exception:
                 log.exception("TTS failed in guild %s for user %s", guild_id, ctx.author.id)

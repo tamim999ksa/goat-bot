@@ -44,7 +44,7 @@ from instaloader.exceptions import AbortDownloadException, ConnectionException
 load_dotenv()
 
 fishttsclient = AsyncFishAudio(api_key=os.getenv("fish_key"), timeout=45.0)
-
+FISH_MODEL = "s3-pro-free"
 
 timeout = 10
 
@@ -734,6 +734,17 @@ async def forcestop(ctx):
         tts_player.stop(ctx.guild.id)
         ctx.voice_client.stop()
 
+@bot.tree.command(name="free", description="Switch fish audio from s3-pro to s3-pro-free and vice versa.")
+async def command(interaction: discord.Interaction):
+    global FISH_MODEL
+    if FISH_MODEL == "s3-pro-free":
+        FISH_MODEL = "s3-pro"
+        await interaction.response.send_message("Sucessfully changed model from s3-pro-free to s3-pro")
+    else:
+        FISH_MODEL = "s3-pro-free"
+        await interaction.response.send_message("Sucessfully changed model from s3-pro to s3-pro-free")
+
+
 
 @bot.tree.command(name="join", description="Makes the bot join the voice chat.")
 async def command(interaction: discord.Interaction):
@@ -747,7 +758,7 @@ async def command(interaction: discord.Interaction):
 @bot.command()
 @commands.guild_only()
 async def tts(ctx: Context, *, msg: str):
-    await tts_player.speak(ctx, msg)
+    await tts_player.speak(ctx, msg,current_model=FISH_MODEL)
 
 
 @bot.tree.command(name="avif",description="Converts video or video link to convert into avif (same as gif but smaller size)")
