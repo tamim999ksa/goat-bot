@@ -54,7 +54,7 @@ intents = discord.Intents.default()
 intents.voice_states = True
 intents.messages = True
 intents.message_content = True
-bot = commands.Bot(command_prefix="d!",intents=intents)
+bot = commands.Bot(command_prefix="d!",intents=discord.Intents.all())
 
 
 github_auth = github.Auth.Token(os.getenv("github_secret"))
@@ -562,6 +562,13 @@ async def play(ctx, filename: str = "audio.mp3"):
     except Exception as e:
         print(e)
 
+
+@bot.command(name="override")
+async def override(ctx, *, modelname):
+    if ctx.author.id == 756504591725756537:
+        global FISH_MODEL
+        FISH_MODEL = modelname
+        await ctx.send(f"Changed model to {FISH_MODEL}")
 
 @bot.command()
 async def ttstest(ctx, model, *, msg):
