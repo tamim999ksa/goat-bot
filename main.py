@@ -563,6 +563,13 @@ async def play(ctx, filename: str = "audio.mp3"):
         print(e)
 
 
+@bot.tree.command(name="say", description="Fuse respect moment")
+@app_commands.user_install()
+@app_commands.allowed_installs(guilds=True, users=True)
+@app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+async def command(interaction: discord.Interaction, msg: str):
+    await interaction.response.send_message(f"{interaction.user.display_name}: {msg}")
+
 @bot.command(name="override")
 async def override(ctx, *, modelname):
     if ctx.author.id == 756504591725756537:
