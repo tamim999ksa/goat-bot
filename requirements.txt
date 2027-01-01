@@ -11,7 +11,7 @@ charset-normalizer==3.4.9
 click==8.1.8
 colorama==0.4.6
 cryptography==50.0.0
-curl_cffi==0.15.0
+curl_cffi
 davey==0.1.6
 discord.py==2.7.1
 fish-audio-sdk==1.23.1

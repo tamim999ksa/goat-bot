@@ -37,7 +37,7 @@ from fishaudio.types import Voice
 import instaloader
 from instaloader import Post, RateController
 from instaloader.exceptions import AbortDownloadException, ConnectionException
-
+from yt_dlp.networking.impersonate import ImpersonateTarget
 
 
 
@@ -412,8 +412,9 @@ async def on_message(msg: discord.Message):
                 try:
                     vn = uuid.uuid4()
                     yt_opts = {
-                               # 'cookiesfrombrowser': ('firefox', None, None, None),
-                        	   # 'cookiefile': fr'{os.path.abspath(os.path.curdir)}/cookies.txt',
+                                'impersonate': ImpersonateTarget.from_str("firefox"),
+                               #'cookiesfrombrowser': ('firefox', None, None, None),
+                        	   #'cookiefile': fr'{os.path.abspath(os.path.curdir)}/cookies.txt',
                         		'format_sort': ['vcodec:h264'],
                                 'merge_output_format': 'mp4',
                                 'extractor_args': {'youtube': {'player_client': ['default', 'web_embedded']}},
